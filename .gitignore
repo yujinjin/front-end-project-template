@@ -19,3 +19,10 @@ package-lock.json
 *.njsproj
 *.sln
 *.sw?
+/index.html
+/package-lock.json
+.env.local
+docs/*
+.trae/*
+.claude/*
+openspec/*

@@ -1,14 +1,19 @@
-/*
- * @创建者: yujinjin9@126.com
- * @描述: 其他页面路由
+/**
+ * @file 基础页面路由
+ * @description 定义中台入口等非示例业务页面的懒加载路由。
  */
 
 import { type RouteRecordRaw } from "vue-router";
 
 export default <Array<RouteRecordRaw>>[
+    /** 默认欢迎页：中台进入系统后的首页路径。 */
     {
-        name: "welcome", // 中台默认的欢迎页面
+        name: "welcome",
         path: "/",
+        /**
+         * 懒加载中台默认欢迎页面组件。
+         * @returns 返回欢迎页组件加载 Promise。
+         */
         component: () => import("@views/others/welcome.vue")
     }
 ];

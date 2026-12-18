@@ -1,12 +1,15 @@
-/*
- * @创建者: yujinjin9@126.com
- * @描述: demo 查询API
+/**
+ * @file Demo 页面请求接口
+ * @description 封装示例页面使用的分页、详情和下载请求，并复用统一请求层处理错误与 Loading。
  */
 import request, { type RequestConfig } from "./request";
 
 export default {
     /**
-     * 常用页面 demo 分页查询列表
+     * 查询常用页面 demo 分页列表数据。
+     * @param inputData 分页、筛选等查询参数。
+     * @param ajaxOptions 额外请求配置，会覆盖默认请求项。
+     * @returns 返回分页列表请求 Promise。
      */
     queryPageListForCommon(inputData: Record<string, any>, ajaxOptions?: RequestConfig) {
         return request(
@@ -22,7 +25,9 @@ export default {
     },
 
     /**
-     * 获取配置数据
+     * 获取 demo 页面使用的基础配置数据。
+     * @param ajaxOptions 额外请求配置，会覆盖默认请求项。
+     * @returns 返回配置数据请求 Promise。
      */
     queryConfigData(ajaxOptions?: RequestConfig) {
         return request(
@@ -37,7 +42,10 @@ export default {
     },
 
     /**
-     * 分页查询订单列表(demo演示页面)
+     * 分页查询 demo 订单列表。
+     * @param inputData 查询条件、分页参数和表格筛选参数。
+     * @param ajaxOptions 额外请求配置，会覆盖默认 GET 请求项。
+     * @returns 返回订单分页列表请求 Promise。
      */
     queryPageOrderList(inputData: Record<string, any>, ajaxOptions?: RequestConfig) {
         return request(
@@ -53,7 +61,10 @@ export default {
     },
 
     /**
-     * 新增订单信息
+     * 新增 demo 订单信息。
+     * @param inputData 新增订单表单数据。
+     * @param ajaxOptions 额外请求配置，会覆盖默认请求项。
+     * @returns 返回新增订单请求 Promise。
      */
     addOrder(inputData: Record<string, any>, ajaxOptions?: RequestConfig) {
         return request(
@@ -68,7 +79,10 @@ export default {
     },
 
     /**
-     * 查询订单详情信息(demo演示页面)
+     * 按订单号查询 demo 订单详情。
+     * @param orderNo 订单编号。
+     * @param ajaxOptions 额外请求配置，会覆盖默认 GET 请求项。
+     * @returns 返回订单详情请求 Promise。
      */
     queryOrderDetails(orderNo: string, ajaxOptions?: RequestConfig) {
         return request(
@@ -84,7 +98,10 @@ export default {
     },
 
     /**
-     * 批量修改订单状态(demo演示页面)
+     * 批量修改 demo 订单状态。
+     * @param inputData 订单编号集合、目标状态等批量操作参数。
+     * @param ajaxOptions 额外请求配置，会覆盖默认请求项。
+     * @returns 返回批量状态更新请求 Promise。
      */
     batchUpdateOrderStatus(inputData: Record<string, any>, ajaxOptions?: RequestConfig) {
         return request(

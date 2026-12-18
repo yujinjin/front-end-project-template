@@ -1,6 +1,6 @@
 <template>
     <div class="icon-list">
-        <div ref="iconListRef" class="icon-table">
+        <div class="icon-table">
             <div v-for="icon in icons" :key="icon" class="icon-item" @click="copyHandle('<i class=\'' + icon + '\' />')">
                 <i :class="icon"></i>
                 <span class="icon-name">{{ icon }}</span>
@@ -12,8 +12,6 @@
 import { ref } from "vue";
 import { useClipboard } from "@vueuse/core";
 import { ElMessage } from "element-plus";
-
-const iconListRef = ref<HTMLDivElement>();
 
 // 当前系统icon列表
 const icons = ref([
@@ -513,16 +511,25 @@ const icons = ref([
 
 const { copy, isSupported } = useClipboard({ legacy: true });
 
+/**
+ * 复制图标 HTML 片段，点击图标卡片时触发。
+ * @param text 需要写入剪贴板的图标 HTML 字符串。
+ * @returns 无返回值；浏览器不支持或复制失败时展示错误提示，成功时展示成功提示。
+ */
 const copyHandle = async function (text: string) {
     if (!isSupported.value) {
         ElMessage.error("您的浏览器不支持 Clipboard API");
         return;
     }
-    await copy(text);
-    ElMessage({
-        message: "已复制.",
-        type: "success"
-    });
+    try {
+        await copy(text);
+        ElMessage({
+            message: "已复制.",
+            type: "success"
+        });
+    } catch {
+        ElMessage.error("复制失败，请手动复制");
+    }
 };
 </script>
 <style lang="scss" scoped>

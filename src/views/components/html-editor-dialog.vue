@@ -1,6 +1,6 @@
 <!--
- * @创建者: yujinjin9@126.com
- * @描述: html编辑器弹窗
+ * @file html-editor-dialog
+ * @description html编辑器弹窗
 -->
 <template>
     <el-dialog v-model="dialogVisible" append-to-body destroy-on-close fullscreen :show-close="false" class="html-editor-dialog" @closed="dialogClosed">
@@ -32,7 +32,10 @@ const emits = defineEmits(["close"]);
 
 const modelValue = defineModel({ type: String, default: "" });
 
-// 弹窗关闭
+/**
+ * 关闭 HTML 编辑器弹窗，点击头部退出按钮或弹窗关闭后触发。
+ * @returns 无返回值；会向父组件发送 close 事件。
+ */
 const dialogClosed = function () {
     emits("close");
 };

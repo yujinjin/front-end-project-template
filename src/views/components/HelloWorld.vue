@@ -1,10 +1,6 @@
 <!--
- * @创建者: yujinjin9@126.com
- * @创建时间: 2022-08-09 13:49:25
- * @最后修改作者: yujinjin9@126.com
- * @最后修改时间: 2022-12-13 09:35:05
- * @项目的路径: \vue-manager-system\src\views\components\HelloWorld.vue
- * @描述: hello world 示例
+ * @file HelloWorld 示例组件
+ * @description 用于展示基础 Vue 组件的 props 绑定和事件交互，供脚手架验证使用。
 -->
 <template>
     <div class="hello">
@@ -87,7 +83,6 @@ export default defineComponent({
 });
 </script>
 
-<!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
 h3 {
     margin: 40px 0 0;

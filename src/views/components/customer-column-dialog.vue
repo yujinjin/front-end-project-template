@@ -1,6 +1,6 @@
 <!--
- * @创建者: yujinjin9@126.com
- * @描述: 自定义数据列弹窗
+ * @file customer-column-dialog
+ * @description 自定义数据列弹窗
 -->
 <template>
     <el-dialog :model-value="isShow" title="自定义列" width="750px" align-center append-to-body destroy-on-close :close-on-click-modal="false" class="custom-column-dialog" @closed="close">
@@ -60,11 +60,11 @@
             </div>
         </div>
         <div class="error-tips">
-            <template v-if="selectedColumns.length <= minSelecedNumber!">至少选中{{ minSelecedNumber }}列数据</template>
+            <template v-if="selectedColumns.length < minSelecedNumber!">至少选中{{ minSelecedNumber }}列数据</template>
         </div>
         <template #footer>
             <el-button @click="close">取消</el-button>
-            <el-button :disabled="selectedColumns.length <= minSelecedNumber!" type="primary" @click="save">应用</el-button>
+            <el-button :disabled="selectedColumns.length < minSelecedNumber!" type="primary" @click="save">应用</el-button>
         </template>
     </el-dialog>
 </template>
@@ -75,88 +75,88 @@ import { Search, Delete } from "@element-plus/icons-vue";
 import { debounce } from "@yujinjin/utils";
 import { getValue, setValue } from "@/services/local-storage";
 
-/** 分组的单个数据列(父组件传过来的数值) */
+/** 分组配置，由父组件定义列的展示层级和顺序。 */
 interface GroupColumnData {
-    // 组key值
+    /** 分组唯一标识，用于折叠面板和列匹配。 */
     key: string;
 
-    // 组中文名称
+    /** 分组展示名称。 */
     name: string;
 
-    // 分组数据列的key值集合
+    /** 分组包含的表格列 prop 列表。 */
     childList: Array<string>;
 }
 
-/** 自定义弹窗中定义的数据列（不分组） */
+/** 未分组模式下的列选择状态。 */
 interface CustomerColumnData {
-    // 数据列key值
+    /** 表格列 prop。 */
     key: string;
 
-    // 数据列中文名称
+    /** 列展示名称。 */
     name: string;
 
-    // 数据列是否显示
+    /** 搜索结果中是否展示该列。 */
     isShow: boolean;
 
-    // 数据列是否禁用选择
+    /** 固定列不能取消选择。 */
     disabled: boolean;
 
-    // 数据列是否被选中
+    /** 当前是否保留该列。 */
     selected: boolean;
 }
 
-/** 自定义弹窗中定义的分组数据列（有分组） */
+/** 分组模式下的列选择状态，父级状态由子列勾选结果推导。 */
 interface CustomerGroupColumnData {
-    // 数据列key值
+    /** 分组唯一标识。 */
     key: string;
 
-    // 数据列中文名称
+    /** 分组展示名称。 */
     name: string;
 
-    // 数据列是否显示
+    /** 搜索结果中是否展示该分组。 */
     isShow: boolean;
 
-    // 数据列是否被选中
+    /** 子列是否全部选中。 */
     selected: boolean;
 
-    // 复选框的不确定状态
+    /** 子列部分选中时显示半选状态。 */
     indeterminate: boolean;
 
-    // 分组数据列的key值集合
+    /** 分组下的可配置列。 */
     childList: Array<CustomerColumnData>;
 }
 
 const props = defineProps({
-    // 是否显示弹窗
+    // 父组件通过该值控制弹窗显示，组件仅通过 close/save 反馈结果。
     isShow: {
         type: Boolean
     },
-    // 固定展示自定义列的key，如果不传值取tableColumns中的fixed属性值来判断，如果传空数组表示没有固定展示的自定义列
+    // 为空时沿用表格列 fixed 配置，传入空数组可显式取消额外固定列。
     fixedColumnKeys: {
         type: Array as PropType<string[]>,
         default: () => []
     },
-    // 本地存储列表名称的key值, 如果值为空就不做本地保存
+    // 为空时不持久化列选择，避免不同页面共享无意中的配置。
     localStorageKey: {
         type: String,
         default: ""
     },
-    // 本地存储的自定列key的版本，新发版本字段有变动的兼容, 如果值为空就不做兼容
+    // 版本变化时丢弃旧缓存，避免列配置结构变化导致错误回填。
     localStorageKeyVersion: {
         type: String,
         default: ""
     },
-    // 所有的自定义列key数据
+    // 分组模式下定义列的归属关系，未传入时按平铺列处理。
     groupColumnKeys: {
         type: Array as PropType<GroupColumnData[]>,
         default: () => null
     },
-    // 数据列表中的列
+    // 用于生成可选列，index、selection 等非数据列会被过滤。
     tableColumns: {
         type: Array as PropType<DataTableColumn<any>[]>,
         required: true
     },
-    // 至少选择列的数量
+    // 防止用户取消所有关键列，默认至少保留一列。
     minSelecedNumber: {
         type: Number,
         default: 1
@@ -202,9 +202,12 @@ const selectedColumns = computed<CustomerColumnData[]>(() => {
     return flapCustomColumns.value.filter(item => item.selected);
 });
 
-// 初始化
+/**
+ * 初始化自定义列弹窗数据，优先读取本地缓存并兼容版本号。
+ * @returns 无返回值；会重建列选择状态、展开面板状态，并在命中缓存时通知父组件隐藏列。
+ */
 const init = function () {
-    // 获取上次保存的自定义列数据
+    // 先读取缓存，只有配置键存在时才启用持久化列状态。
     let columnKeys = props.localStorageKey && getValue(props.localStorageKey);
     if (columnKeys && props.localStorageKeyVersion) {
         if (props.localStorageKeyVersion === columnKeys.version) {
@@ -228,8 +231,10 @@ const init = function () {
                     return {
                         name: findTableColumn?.label || "-",
                         key,
+                        // 优先使用外部固定列配置，未提供时沿用表格列自身 fixed 标记，确保必要列不可隐藏。
                         disabled: props.fixedColumnKeys ? props.fixedColumnKeys.includes(key) : !!findTableColumn?.fixed || false,
                         isShow: true,
+                        // 有缓存列配置时恢复缓存，否则遵循表格列的默认展示状态。
                         selected: columnKeys ? columnKeys.includes(key) : findTableColumn?.isShow !== false
                     };
                 })
@@ -248,8 +253,10 @@ const init = function () {
                 customColumns.value!.push({
                     name: column.label || "-",
                     key: column.prop,
+                    // 固定列必须保留，优先采用组件显式传入的固定列集合。
                     disabled: column.prop && props.fixedColumnKeys ? props.fixedColumnKeys.includes(column.prop) : !!column.fixed || false,
                     isShow: true,
+                    // 固定列始终选中，其余列优先恢复缓存，首次打开时沿用列的 isShow 配置。
                     selected: column.fixed === true || (columnKeys ? columnKeys.includes(column.prop) : column.isShow !== false) // 当前数据是否有选中展示
                 });
             }
@@ -259,16 +266,17 @@ const init = function () {
         isIndeterminate.value = selectedNumber > 0 && selectedNumber < customColumns.value.length;
     }
     if (columnKeys) {
-        // 初始化外部需要隐藏的数据列
+        // 将缓存结果通知父组件，由父组件同步实际表格列的可见状态。
         emits("save", columnKeys);
     }
 };
 
 /**
- * 复选框check变化
- * @param selected check的值
- * @param isCheckAll 是否全选
- * @param index 数据列分组的索引
+ * 处理列复选框变化，支持未分组全选、分组全选和单列勾选场景。
+ * @param selected 当前复选框选中状态。
+ * @param isCheckAll 是否由全选复选框触发。
+ * @param index 分组模式下的数据列分组索引。
+ * @returns 无返回值；会同步列选中状态、全选状态和半选状态。
  */
 const checkChange = function (selected: boolean, isCheckAll: boolean, index?: number) {
     if (isCheckAll && !props.groupColumnKeys) {
@@ -289,6 +297,7 @@ const checkChange = function (selected: boolean, isCheckAll: boolean, index?: nu
         customGroupColumns.value![index!].indeterminate = !selected && customGroupColumns.value![index!].childList.some(item => item.selected);
     } else if (props.groupColumnKeys) {
         // 当前是分组，其childList中的数据选择有变化
+        // 全选状态只统计当前搜索可见的子列，隐藏列不应影响用户看到的勾选结果。
         const selectedNumber = customGroupColumns.value![index!].childList.filter(childItem => childItem.selected && childItem.isShow).length;
         const totalNumber = customGroupColumns.value![index!].childList.filter(childItem => childItem.isShow).length;
         customGroupColumns.value![index!].selected = totalNumber > 0 && selectedNumber === totalNumber;
@@ -302,7 +311,10 @@ const checkChange = function (selected: boolean, isCheckAll: boolean, index?: nu
     }
 };
 
-// 搜索（防抖）
+/**
+ * 防抖执行列名搜索，根据关键字过滤可见列并重新计算勾选状态。
+ * @returns 无返回值；会更新列显示状态、搜索空状态并关闭搜索加载状态。
+ */
 const searchDebounce = debounce(function () {
     if (props.groupColumnKeys) {
         customGroupColumns.value!.forEach((item, index) => {
@@ -323,17 +335,27 @@ const searchDebounce = debounce(function () {
     searchLoading.value = false;
 }, 200);
 
-// 搜索操作
+/**
+ * 搜索输入框内容变化时触发列搜索。
+ * @returns 无返回值；会开启搜索加载状态并调用防抖搜索逻辑。
+ */
 const searchHandle = function () {
     searchLoading.value = true;
     searchDebounce();
 };
 
+/**
+ * 关闭自定义列弹窗，通常由取消按钮或弹窗关闭动画结束触发。
+ * @returns 无返回值；会向父组件发送 close 事件。
+ */
 const close = function () {
     emits("close");
 };
 
-// 恢复初始
+/**
+ * 恢复初始列选择状态，点击“恢复初始”时触发。
+ * @returns 无返回值；会将可配置列恢复为选中状态，并重置全选/半选状态。
+ */
 const restoreColumns = function () {
     if (props.groupColumnKeys) {
         customGroupColumns.value!.forEach(item => {
@@ -352,7 +374,11 @@ const restoreColumns = function () {
     }
 };
 
-// 删除当前选中的数据
+/**
+ * 从已选指标列表中移除指定列，点击已选列删除图标时触发。
+ * @param index 已选列表中被删除列的索引。
+ * @returns 无返回值；会取消目标列选中状态并重新计算全选/半选状态。
+ */
 const deleteSelected = function (index: number) {
     const key = flapCustomColumns.value[index].key;
     if (props.groupColumnKeys) {
@@ -360,7 +386,7 @@ const deleteSelected = function (index: number) {
             item =>
                 item.childList.findIndex(childItem => {
                     if (childItem.key === key) {
-                        childItem.isShow = false;
+                        childItem.selected = false;
                         return true;
                     }
                     return false;
@@ -379,7 +405,10 @@ const deleteSelected = function (index: number) {
     }
 };
 
-// 保存
+/**
+ * 保存当前列选择结果，点击“应用”按钮时触发。
+ * @returns 无返回值；会按需写入本地缓存，并向父组件发送 save 和 close 事件。
+ */
 const save = function () {
     const columnKeys = flapCustomColumns.value.filter(item => item.selected).map(item => item.key);
     if (props.localStorageKey) {

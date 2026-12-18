@@ -19,23 +19,29 @@ import "@yujinjin/cms-components/dist/index.css";
 import "@style/index.scss";
 import "@style/icomoon.css";
 
-/** App Main类 */
+/**
+ * @file 应用启动入口
+ * @description 负责创建 Vue 应用、注册基础插件和全局能力，并在配置的容器中挂载应用。
+ */
 class AppMain {
-    // 项目配置
+    /** 构建环境注入的应用配置。 */
     config: Config;
 
-    // 日志
+    /** 全局日志服务，用于记录初始化和运行时异常。 */
     logs: Logs;
 
-    // 当前vue实例
+    /** 当前 Vue 应用实例，卸载前可能为空。 */
     vueAppInstance: VueApplication | null;
 
-    // VUE存储状态
+    /** Pinia 根实例。 */
     store: Pinia;
 
-    // VUE 路由
+    /** 当前路由实例，创建 Vue 应用后赋值。 */
     router: Router | null;
 
+    /**
+     * 创建应用主入口实例并初始化基础配置引用。
+     */
     constructor() {
         this.initConfig();
         this.config = config;
@@ -45,12 +51,18 @@ class AppMain {
         this.vueAppInstance = null;
     }
 
-    // 初始化项目配置
+    /**
+     * 初始化项目运行配置。
+     * @returns 无返回值；当前保留配置初始化扩展入口。
+     */
     initConfig() {
-        // TODO:
+        // 配置由构造函数直接引用，保留该入口用于未来启动前校验或扩展。
     }
 
-    // 初始化
+    /**
+     * 初始化应用，包括按需加载 mock、创建 Vue 实例并挂载。
+     * @returns 无返回值；mock 开启时会先等待 mock 模块加载完成。
+     */
     async init() {
         if (VITE_MOCK_DATA === "1") {
             await import("@/mock/index");
@@ -59,23 +71,34 @@ class AppMain {
         this.mount("#app");
     }
 
-    // 初始化vue
+    /**
+     * 创建并配置 Vue 应用实例。
+     * @returns 返回已注册状态管理、路由、组件库、指令、插件和全局事件的 Vue 应用实例。
+     */
     initVue(): VueApplication {
         const vueAppInstance = createApp(Appvue);
-        // 是否启用对组件初始化、编译、渲染和更新的性能追踪
+        // 调试模式开启 Vue 性能追踪，生产模式关闭以避免额外开销。
         vueAppInstance.config.performance = config.isDebug;
-        // 非debug 模式
         if (!config.isDebug) {
             /**
-             * @param {String}  errorMessage   错误信息
-             * @param {String}  scriptURI      出错的文件
-             * @param {Long}    lineNumber     出错代码的行号
-             * @param {Long}    columnNumber   出错代码的列号
-             * @param {Object}  errorObj       错误的详细信息，Anything
+             * 记录非调试模式下未被捕获的全局脚本错误。
+             * @param errorMessage 错误信息。
+             * @param scriptURI 出错脚本地址。
+             * @param lineNumber 出错行号。
+             * @param columnNumber 出错列号。
+             * @param errorObj 原始错误对象。
+             * @returns 无返回值；仅输出错误日志。
              */
             window.onerror = function (errorMessage, scriptURI, lineNumber, columnNumber, errorObj) {
                 logs.error({ errorMessage, scriptURI, lineNumber, columnNumber, errorObj });
             };
+            /**
+             * 记录非调试模式下 Vue 运行时错误。
+             * @param err Vue 捕获的错误对象。
+             * @param vm 触发错误的组件实例。
+             * @param info Vue 提供的错误来源说明。
+             * @returns 无返回值；仅输出错误日志。
+             */
             vueAppInstance.config.errorHandler = function (err, vm, info) {
                 logs.error(JSON.stringify({ message: "Vue errorHandler:" + err, type: info }));
             };
@@ -85,30 +108,35 @@ class AppMain {
         vueAppInstance.use(CMSComponents);
         this.router = routers();
         vueAppInstance.use(this.router);
-        // 注册全局指令
+        // 指令、插件和事件在此集中注册，保证所有页面共享同一套运行时能力。
         Object.keys(directives).forEach(key => {
             vueAppInstance.directive(key, directives[key]);
         });
-        // 注册全局插件
+        // 挂载全局 Loading 方法，必须在页面组件挂载前完成，避免首屏请求无法使用统一 Loading。
         plugins(vueAppInstance);
-        // 注册全局组件
-        // components(vueAppInstance);
-        // 注册全局事件
+        // 注册登录和退出登录事件，统一收敛跨页面事件入口，具体业务跳转仍由事件处理器决定。
         registerEvents(this.router);
         return vueAppInstance;
     }
 
-    // 挂载dom
+    /**
+     * 将 Vue 应用挂载到指定容器。
+     * @param container 容器选择器或 DOM 元素；传入 DOM 元素时会查找其内部的 #app。
+     * @returns 无返回值；依赖 vueAppInstance 已初始化。
+     */
     mount(container: string | HTMLElement) {
         this.vueAppInstance!.mount(typeof container === "string" ? container : container.querySelector("#app"));
     }
 
-    // 卸载组件实例
+    /**
+     * 卸载当前 Vue 应用实例。
+     * @returns 无返回值；依赖 vueAppInstance 已初始化。
+     */
     unmount() {
         this.vueAppInstance!.unmount();
     }
 }
-// 初始化APP
+// 应用入口只创建一个 AppMain，确保配置、路由和状态实例在同一生命周期内复用。
 const appMain = new AppMain();
 appMain.init();
 

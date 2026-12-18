@@ -1,12 +1,15 @@
-/*
- * @创建者: yujinjin9@126.com
- * @描述: 常量集合
+/**
+ * @file 页面通用常量
+ * @description 集中维护分页默认值和操作权限 code，避免页面自行拼接同一业务标识。
  */
 
-// 分页每页记录数
+/** 列表默认分页大小，需与后端分页上限保持一致。 */
 export const PAGE_ITEMS = 50;
 
-// 常用操作CODE列表
+/**
+ * 页面操作权限 code。
+ * @description 权限指令和操作按钮使用这些稳定标识进行匹配，新增操作时应同步权限配置。
+ */
 export const HANDLE_CODES = {
     CREATE: "CREATE", // 创建
     DELETE: "DELETE", // 删除

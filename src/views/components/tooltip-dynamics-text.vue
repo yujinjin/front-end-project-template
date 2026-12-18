@@ -1,6 +1,6 @@
 <!--
- * @创建者: yujinjin9@126.com
- * @描述: 内容超出省略并展示提示信息
+ * @file tooltip-dynamics-text
+ * @description 内容超出省略并展示提示信息
 -->
 <template>
     <el-tooltip v-if="content && content.length > 1" popper-class="ellipsis-tooltip-popover" effect="light" :content="content" :disabled="isDisabledTips">
@@ -24,10 +24,14 @@ defineProps({
     } // 内容超出行数省略
 });
 
-// 是否禁用tooltip提示
+// 只有文本实际溢出时才启用 tooltip，避免短文本产生无意义浮层。
 const isDisabledTips = ref(true);
 
-// 鼠标进入事件
+/**
+ * 鼠标移入文本区域时判断内容是否溢出。
+ * @param e 鼠标移入事件对象，用于读取当前文本容器尺寸。
+ * @returns 无返回值；会根据滚动高度与可视高度切换 tooltip 禁用状态。
+ */
 const mouseenterEvent = function (e: MouseEvent) {
     isDisabledTips.value = (e.currentTarget as HTMLDivElement).scrollHeight <= (e.currentTarget as HTMLDivElement).clientHeight;
 };

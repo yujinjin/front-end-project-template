@@ -1,40 +1,47 @@
-/*
- * @创建者: yujinjin9@126.com
- * @描述: demo 模块mock数据
+/**
+ * @file demo 模块 mock 数据
+ * @description 为示例页面提供分页、配置和订单接口数据，生成规则用于覆盖列表和表单的边界展示。
  */
 import Mock, { type MockjsRequestOptions } from "mockjs";
 import wrapResponse from "./wrap-response";
 
 export default [
-    // 常用页面demo 分页查询
     {
         url: "/demo/queryPageList",
         type: "post",
+        /**
+         * 生成常用页面 demo 分页列表的模拟响应。
+         * @returns 返回包装后的分页列表数据，行数据固定生成 50 条。
+         */
         data: function () {
             const time = new Date().getTime();
             return wrapResponse({
                 "total|10-1000": 0,
                 "rows|50": [
                     {
-                        "showPlanCodeName": "@ctitle", // 计划名称
-                        "showPlanCode": "ELE@date('yyyyMMddHH')@string('number', 8)", // 计划编码
-                        "productName|1": ["360借条", "奇富钱包", "360分期贷", "H5/外部等", "360信用钱包", "360周转灵"], // 所属产品
-                        "serviceModuleName": "@cword(2, 8)", // 业务模块
-                        "eleTypeName": "@cword(4, 20)", // 资源位名称
-                        "activityBelongName": "@cword(4, 12)", // 活动归属
-                        "auditStatus|1": ["1", "2", "3", "4", "5", "6", "7", "8"], // 计划状态
-                        "priority|0-100": 0, // 优先级
-                        "startTime": "@integer(" + (time - 30 * 24 * 60 * 60 * 1000) + ", " + (time + 30 * 24 * 60 * 60 * 1000) + ")", // 开始时间
+                        "showPlanCodeName": "@ctitle",
+                        "showPlanCode": "ELE@date('yyyyMMddHH')@string('number', 8)",
+                        "productName|1": ["360借条", "奇富钱包", "360分期贷", "H5/外部等", "360信用钱包", "360周转灵"],
+                        "serviceModuleName": "@cword(2, 8)",
+                        "eleTypeName": "@cword(4, 20)",
+                        "activityBelongName": "@cword(4, 12)",
+                        "auditStatus|1": ["1", "2", "3", "4", "5", "6", "7", "8"],
+                        "priority|0-100": 0,
+                        "startTime": "@integer(" + (time - 30 * 24 * 60 * 60 * 1000) + ", " + (time + 30 * 24 * 60 * 60 * 1000) + ")",
+                        /**
+                         * 根据当前行开始时间生成结束时间。
+                         * @returns 返回开始时间后 1 到 30 天内的随机时间戳。
+                         */
                         "endTime": function () {
                             return this.startTime + Mock.Random.integer(24 * 60 * 60 * 1000, 30 * 24 * 60 * 60 * 1000);
                         }, // 结束时间
-                        "exposurePv|0-1000000": 0, // 最新曝光PV
-                        "clickPv|0-1000000": 0, // 最新点击PV
+                        "exposurePv|0-1000000": 0,
+                        "clickPv|0-1000000": 0,
                         "sourceSystem": "ELE",
-                        "clickPvRate": "@float(0, 100, 2, 2)", // 点击率-PV
-                        "dateUpdated": "@integer(" + (time - 30 * 24 * 60 * 60 * 1000) + ", " + time + ")", // 最近操作时间
-                        "createdBy": "@cname()", // 创建人
-                        "updatedBy": "@cname()" // 操作人
+                        "clickPvRate": "@float(0, 100, 2, 2)",
+                        "dateUpdated": "@integer(" + (time - 30 * 24 * 60 * 60 * 1000) + ", " + time + ")",
+                        "createdBy": "@cname()",
+                        "updatedBy": "@cname()"
                     }
                 ]
             });
@@ -44,6 +51,10 @@ export default [
     {
         url: "/demo/config.do",
         type: "post",
+        /**
+         * 生成 demo 页面配置项的模拟响应。
+         * @returns 返回包装后的活动、产品、业务模块和资源位配置数据。
+         */
         data: function () {
             return wrapResponse({
                 "activities|10-20": [
@@ -62,6 +73,10 @@ export default [
                                 name: "@cword(4, 10)"
                             }
                         ],
+                        /**
+                         * 根据当前产品的业务模块生成资源位配置列表。
+                         * @returns 返回 10 到 200 条资源位配置，serviceModule 从当前产品模块中随机选取。
+                         */
                         "eleSourceTypeBos": function () {
                             return new Array(Mock.Random.integer(10, 200)).fill(0).map(() => ({
                                 serviceModule: this.serviceModules[Mock.Random.integer(0, this.serviceModules.length - 1)].code,
@@ -80,6 +95,10 @@ export default [
                                 name: "@cword(4, 10)"
                             }
                         ],
+                        /**
+                         * 根据当前产品的业务模块生成资源位配置列表。
+                         * @returns 返回 10 到 100 条资源位配置，serviceModule 从当前产品模块中随机选取。
+                         */
                         "eleSourceTypeBos": function () {
                             return new Array(Mock.Random.integer(10, 100)).fill(0).map(() => ({
                                 serviceModule: this.serviceModules[Mock.Random.integer(0, this.serviceModules.length - 1)].code,
@@ -98,6 +117,10 @@ export default [
                                 name: "@cword(4, 10)"
                             }
                         ],
+                        /**
+                         * 根据当前产品的业务模块生成资源位配置列表。
+                         * @returns 返回 10 到 40 条资源位配置，serviceModule 从当前产品模块中随机选取。
+                         */
                         "eleSourceTypeBos": function () {
                             return new Array(Mock.Random.integer(10, 40)).fill(0).map(() => ({
                                 serviceModule: this.serviceModules[Mock.Random.integer(0, this.serviceModules.length - 1)].code,
@@ -116,6 +139,10 @@ export default [
                                 name: "@cword(4, 10)"
                             }
                         ],
+                        /**
+                         * 根据当前产品的业务模块生成资源位配置列表。
+                         * @returns 返回 10 到 30 条资源位配置，serviceModule 从当前产品模块中随机选取。
+                         */
                         "eleSourceTypeBos": function () {
                             return new Array(Mock.Random.integer(10, 30)).fill(0).map(() => ({
                                 serviceModule: this.serviceModules[Mock.Random.integer(0, this.serviceModules.length - 1)].code,
@@ -134,6 +161,10 @@ export default [
                                 name: "@cword(4, 10)"
                             }
                         ],
+                        /**
+                         * 根据当前产品的业务模块生成资源位配置列表。
+                         * @returns 返回 10 到 20 条资源位配置，serviceModule 从当前产品模块中随机选取。
+                         */
                         "eleSourceTypeBos": function () {
                             return new Array(Mock.Random.integer(10, 20)).fill(0).map(() => ({
                                 serviceModule: this.serviceModules[Mock.Random.integer(0, this.serviceModules.length - 1)].code,
@@ -152,6 +183,10 @@ export default [
                                 name: "@cword(4, 10)"
                             }
                         ],
+                        /**
+                         * 根据 360 周转灵的业务模块生成资源位配置列表。
+                         * @returns 返回 10 到 20 条资源位配置，serviceModule 从当前产品模块中随机选取。
+                         */
                         "eleSourceTypeBos": function () {
                             return new Array(Mock.Random.integer(10, 20)).fill(0).map(() => ({
                                 serviceModule: this.serviceModules[Mock.Random.integer(0, this.serviceModules.length - 1)].code,
@@ -169,8 +204,17 @@ export default [
     {
         url: "/demo/queryPageOrderList",
         type: "get",
+        /**
+         * 生成 demo 订单分页列表的模拟响应。
+         * @param request Mock 请求对象，使用 body.pageSize 控制返回行数。
+         * @returns 返回包装后的订单分页数据；pageSize 非法时按 50 处理，最大不超过 200。
+         */
         data: function ({ body }: MockjsRequestOptions) {
-            const pageSize = parseInt(body.pageSize || "50", 10);
+            let pageSize = parseInt(body.pageSize || "50", 10);
+            if (!Number.isFinite(pageSize) || pageSize <= 0) {
+                pageSize = 50;
+            }
+            pageSize = Math.min(pageSize, 200);
             return wrapResponse({
                 "total|10-1000": 0,
                 "allCount|1-1000": 0, // 全部订单数
@@ -188,6 +232,10 @@ export default [
                         "payAmount|1-9999.1-2": 0, // 实际支付金额
                         "orderStatus|1": [-1, -6, -7, -5, 10, 20, 30, 40, 50], // 订单状态
                         "goodsNumber|1-20": 1, // 商品数量
+                        /**
+                         * 根据当前行商品数量生成商品图片地址集合。
+                         * @returns 返回逗号分隔的随机商品图片地址字符串。
+                         */
                         "goodsImgs": function () {
                             return new Array(this.goodsNumber)
                                 .fill(0)
@@ -200,9 +248,17 @@ export default [
                         "receiver": "@cname()", // 收货人
                         "receiverMobileNumber": /1[3456789]\d{9}/, // 收货电话
                         "remark": "@csentence(0, 100)", // 备注
+                        /**
+                         * 随机生成订单付款时间。
+                         * @returns 返回近 30 天内的付款时间戳；部分订单返回 null 表示未付款。
+                         */
                         "payTime": function () {
                             return Mock.mock("@boolean(1, 4, false)") ? new Date().getTime() - Mock.Random.integer(0, 30 * 24 * 60 * 60 * 1000) : null;
                         }, // 付款时间
+                        /**
+                         * 随机生成订单创建时间。
+                         * @returns 返回近 30 天内的创建时间戳。
+                         */
                         "createTime": function () {
                             return new Date().getTime() - Mock.Random.integer(0, 30 * 24 * 60 * 60 * 1000);
                         } // 创建时间
@@ -215,6 +271,11 @@ export default [
     {
         url: "/demo/queryOrderDetails",
         type: "get",
+        /**
+         * 生成 demo 订单详情的模拟响应。
+         * @param request Mock 请求对象，使用 body.orderNo 回填订单编号。
+         * @returns 返回包装后的订单详情、商品、优惠券、物流和售后模拟数据。
+         */
         data: function ({ body }: MockjsRequestOptions) {
             const orderNo = body.orderNo;
             return wrapResponse({
@@ -297,6 +358,10 @@ export default [
     {
         url: "/demo/batchUpdateOrderStatus",
         type: "post",
+        /**
+         * 生成批量修改订单状态接口的模拟响应。
+         * @returns 返回包装后的空数据响应，成功与失败按随机规则生成。
+         */
         data: function () {
             return wrapResponse(null, true);
         }

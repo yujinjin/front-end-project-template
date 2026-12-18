@@ -1,6 +1,6 @@
 <!--
- * @创建者: yujinjin9@126.com
- * @描述: html编辑器
+ * @file html-editor
+ * @description html编辑器
 -->
 <template>
     <div ref="containerRef" class="html-editor-container" :class="{ dragging: state.dragging }" @mousemove="dragMove" @mouseup="dragEnd" @mouseleave="dragEnd">
@@ -10,7 +10,7 @@
         </div>
         <div ref="rightRef" class="right-panel" :style="{ width: 100 - state.split + '%' }">
             <div v-show="state.dragging" class="preview-size">{{ `${state.previewWidth}px x ${state.previewHeight}px` }}</div>
-            <iframe ref="previewIFrameRef" frameborder="0"></iframe>
+            <iframe ref="previewIFrameRef" frameborder="0" sandbox="allow-same-origin"></iframe>
         </div>
     </div>
 </template>
@@ -18,7 +18,7 @@
 import { onMounted, onUnmounted, ref, reactive, watch, nextTick } from "vue";
 import { useDebounceFn } from "@vueuse/core";
 import * as monacoEditor from "monaco-editor";
-// 导入各个语言的Worker
+// Monaco 按语言拆分 Worker，避免把所有编辑器语言代码打入首屏包。
 /* eslint-disable import-x/default */
 import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import jsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
@@ -26,7 +26,7 @@ import cssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";
 import htmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
 import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 /* eslint-enable import-x/default */
-// 配置Worker工厂
+// 根据编辑器语言选择对应 Worker，未知语言回退到通用 Worker。
 self.MonacoEnvironment = {
     getWorker(_, label) {
         if (label === "json") {
@@ -41,27 +41,27 @@ self.MonacoEnvironment = {
         if (label === "typescript" || label === "javascript") {
             return new tsWorker();
         }
-        // 默认使用编辑器Worker
+        // 未匹配语言使用通用 Worker，保证自定义语言仍能初始化。
         return new editorWorker();
     }
 };
 
-// 双向绑定的value
+// 编辑器内容通过 v-model 与父组件同步。
 const modelValue = defineModel({ type: String, default: "" });
 
-// 整个容器
+// 用于计算拖拽比例的编辑器容器。
 const containerRef = ref<HTMLDivElement>();
 
-// 编辑器容器
+// Monaco 挂载节点。
 const editorRef = ref<HTMLDivElement>();
 
-// 预览容器
+// 承载隔离 HTML 预览的 iframe。
 const previewIFrameRef = ref<HTMLIFrameElement>();
 
-// 右侧容器
+// 用于计算预览区域尺寸的容器。
 const rightRef = ref<HTMLDivElement>();
 
-// 拖拽状态
+// 拖拽过程中的比例和预览尺寸状态。
 const state = reactive({
     dragging: false,
     split: 50,
@@ -69,31 +69,56 @@ const state = reactive({
     previewWidth: 0
 });
 
-// 开始位置
+// 本次拖拽的起始横坐标。
 let startPosition = 0;
 
-// 开始分割
+// 本次拖拽开始时的左右面板比例。
 let startSplit = 0;
 
-// 编辑器示例
+// Monaco 实例和卸载状态，用于生命周期清理与异步回调保护。
 let editorInstance: monacoEditor.editor.IStandaloneCodeEditor | null = null;
+let isUnmounted = false;
 
 let isValueChanging = false;
 
+/**
+ * 将编辑器 HTML 内容写入右侧预览 iframe。
+ * @param html 需要渲染到预览区域的 HTML 字符串。
+ * @returns 无返回值；当预览文档未就绪时直接跳过，否则会替换预览区域内容。
+ */
+const updatePreviewContent = function (html: string) {
+    const previewDocument = previewIFrameRef.value?.contentWindow?.document;
+    if (!previewDocument?.body) {
+        return;
+    }
+    previewDocument.body.innerHTML = html;
+};
+
+/**
+ * 监听外部 v-model 变化并同步到 Monaco 编辑器与预览区。
+ * @returns 无返回值；会在非内部编辑触发时更新编辑器内容和预览 HTML。
+ */
 watch(modelValue, newValue => {
-    if (!isValueChanging && editorInstance && newValue !== editorInstance.getValue()) {
+    if (!isUnmounted && !isValueChanging && editorInstance && newValue !== editorInstance.getValue()) {
         editorInstance.setValue(newValue);
-        previewIFrameRef.value!.contentWindow!.document.body.innerHTML = modelValue.value;
+        updatePreviewContent(modelValue.value);
     }
 });
 
-// 修改预览尺寸
+/**
+ * 重新计算右侧预览区域尺寸。
+ * @returns 无返回值；会更新拖拽提示中展示的预览宽高。
+ */
 const changePreviewSize = function () {
     state.previewHeight = rightRef.value?.offsetHeight || 0;
     state.previewWidth = rightRef.value?.offsetWidth || 0;
 };
 
-// 拖动开始事件
+/**
+ * 开始拖拽左右面板分隔条，鼠标按下拖拽条时触发。
+ * @param e 鼠标按下事件对象，用于记录拖拽起始横坐标。
+ * @returns 无返回值；会进入拖拽状态、记录起始比例并刷新预览尺寸。
+ */
 const dragStart = function (e: MouseEvent) {
     state.dragging = true;
     startPosition = e.pageX;
@@ -101,7 +126,11 @@ const dragStart = function (e: MouseEvent) {
     changePreviewSize();
 };
 
-// 拖动过程
+/**
+ * 拖拽分隔条过程中调整编辑区与预览区宽度。
+ * @param e 鼠标移动事件对象，用于计算当前分隔比例。
+ * @returns 无返回值；未处于拖拽状态时跳过，否则会限制并更新分隔比例和预览尺寸。
+ */
 const dragMove = function (e: MouseEvent) {
     if (!state.dragging) {
         return;
@@ -119,11 +148,18 @@ const dragMove = function (e: MouseEvent) {
     changePreviewSize();
 };
 
-// 拖动结束事件
+/**
+ * 结束分隔条拖拽，鼠标松开或离开容器时触发。
+ * @returns 无返回值；会退出拖拽状态。
+ */
 const dragEnd = function () {
     state.dragging = false;
 };
 
+/**
+ * 组件挂载后初始化预览样式、Monaco 编辑器和内容变更监听。
+ * @returns 无返回值；会创建编辑器实例、同步初始内容，并在编辑内容变化时防抖更新 v-model 与预览。
+ */
 onMounted(() => {
     if (editorInstance) {
         return;
@@ -163,8 +199,13 @@ onMounted(() => {
     // style.rel = "stylesheet";
     // style.type = "text/css";
     style.appendChild(document.createTextNode(STYLES_CODE));
-    previewIFrameRef.value!.contentWindow!.document.head.appendChild(style);
+    const previewDocument = previewIFrameRef.value?.contentWindow?.document;
+    if (previewDocument?.head) {
+        // 样式写入预览 iframe 而非宿主页面，避免编辑内容的 CSS 污染业务页面。
+        previewDocument.head.appendChild(style);
+    }
 
+    // 编辑器只创建一次，后续内容同步通过 Monaco 监听器和 v-model 完成。
     editorInstance = monacoEditor.editor.create(editorRef.value!, {
         value: modelValue.value,
         language: "html",
@@ -176,27 +217,48 @@ onMounted(() => {
         // lineNumbers: "off" // 隐藏控制行号
     });
 
+    /**
+     * 防抖同步编辑器内容到 v-model 和预览区。
+     * @returns 无返回值；组件已卸载或编辑器不存在时跳过，否则会更新内容并重置内部变更标记。
+     */
     const debouncedFn = useDebounceFn(() => {
-        modelValue.value = editorInstance!.getValue();
-        previewIFrameRef.value!.contentWindow!.document.body.innerHTML = editorInstance!.getValue();
+        if (isUnmounted || !editorInstance) {
+            return;
+        }
+        modelValue.value = editorInstance.getValue();
+        // 编辑器输入采用同一份内容刷新预览，避免 v-model 更新时产生额外的回写循环。
+        updatePreviewContent(editorInstance.getValue());
+        // 等待本轮响应式更新完成后再解除内部变更标记，区分外部赋值和编辑器输入。
         nextTick(() => {
-            isValueChanging = false;
+            if (!isUnmounted) {
+                isValueChanging = false;
+            }
         });
     }, 100);
 
+    /**
+     * 监听 Monaco 编辑器内容变化并触发防抖同步。
+     * @returns 无返回值；会标记本次变更来自编辑器内部并延迟同步内容。
+     */
     editorInstance.onDidChangeModelContent(() => {
         isValueChanging = true;
         debouncedFn();
     });
 
     if (modelValue.value) {
-        previewIFrameRef.value!.contentWindow!.document.body.innerHTML = modelValue.value;
+        updatePreviewContent(modelValue.value);
     }
 });
 
+/**
+ * 组件卸载时销毁 Monaco 编辑器实例。
+ * @returns 无返回值；会标记组件已卸载并释放编辑器资源。
+ */
 onUnmounted(() => {
+    isUnmounted = true;
     if (editorInstance) {
         editorInstance.dispose();
+        editorInstance = null;
     }
 });
 </script>

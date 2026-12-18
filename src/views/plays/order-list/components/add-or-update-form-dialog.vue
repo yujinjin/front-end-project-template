@@ -114,6 +114,10 @@ const inputForm = reactive<InputFormProps>({
                 uploadProps: {
                     multiple: true
                 },
+                /**
+                 * 示例图片上传请求占位方法。
+                 * @returns 返回空字符串；当前示例不执行真实上传，也不修改表单状态。
+                 */
                 uploadRequest: () => ""
             }
         },
@@ -135,8 +139,15 @@ const buttons = ref<DialogFormButton[]>([
     {
         contents: "保存",
         type: "primary",
+        /**
+         * 提交新增订单表单，点击底部“保存”按钮时触发。
+         * @param inputFormValue 当前弹窗表单值。
+         * @returns 无返回值；会先校验表单，再调用新增接口，成功后关闭弹窗并通知父组件刷新。
+         */
         click: async function (inputFormValue) {
+            // 先复用弹窗表单的统一校验，校验失败时中断后续接口调用，避免提交无效订单。
             await dialogFormRef.value?.validate();
+            // 新增接口成功后再关闭弹窗并通知列表刷新，保证页面不会展示未保存的数据。
             await demoAPI.addOrder(inputFormValue!);
             ElMessage.success("操作成功");
             emits("update:isShow", false);
@@ -145,7 +156,11 @@ const buttons = ref<DialogFormButton[]>([
     }
 ]);
 
-// 切换HTML编辑器弹窗显示状态
+/**
+ * 切换 HTML 编辑器弹窗显示状态，点击全屏编辑图标或编辑器弹窗关闭时触发。
+ * @param isShow 是否显示 HTML 编辑器弹窗；true 时读取表单备注，false 时回写编辑后的备注。
+ * @returns 无返回值；会同步备注字段与 HTML 编辑器临时值，并更新弹窗显示状态。
+ */
 const toggleHtmlEditorDialogShowStatus = function (isShow: boolean) {
     if (isShow) {
         htmlEditorValue.value = dialogFormRef.value?.getInputValue()?.remark;

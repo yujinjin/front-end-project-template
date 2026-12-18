@@ -1,6 +1,6 @@
-/*
- * @创建者: yujinjin9@126.com
- * @描述: 加载所有的自定义图标
+/**
+ * @file 项目自定义 SVG 图标集合
+ * @description 集中导出页面使用的图标资源，避免业务组件直接依赖分散的静态文件路径。
  */
 import IconExitFullScreen from "@/assets/icons/exit-full-screen.svg";
 import IconFold from "@/assets/icons/fold.svg";

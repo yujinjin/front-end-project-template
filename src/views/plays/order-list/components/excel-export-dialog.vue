@@ -1,9 +1,10 @@
 <!--
- * @创建者: yujinjin9@126.com
- * @描述: Excel大数据导出弹窗
+ * @file excel-export-dialog
+ * @description Excel大数据导出弹窗
 -->
 <template>
     <el-dialog v-model="dialogVisible" title="订单Excel大数据导出" align-center append-to-body class="common-dialog" width="800px" @closed="dialogClosed">
+        <!-- 导出任务开始后隐藏筛选项，避免用户在任务进行中继续修改条件。 -->
         <el-collapse v-show="!progressInfo.isShow" v-model="activeCollapseNames" style="border: 0px">
             <el-collapse-item name="1">
                 <template #title>
@@ -49,7 +50,8 @@
     </el-dialog>
 </template>
 <script setup lang="ts">
-import { type PropType, ref, watch, computed, reactive } from "vue";
+import { type PropType, ref, watch, computed, reactive, onUnmounted } from "vue";
+import { ElMessage } from "element-plus";
 import { Search } from "@element-plus/icons-vue";
 import { debounce, getObjectProperty, dateFormat } from "@/utils/index";
 import { type SearchFormField, type DataTableColumn, type SearchFormRef } from "@/components/index";
@@ -89,45 +91,66 @@ const dialogVisible = ref(false);
 
 const activeCollapseNames = ref(["1", "2"]);
 
-// 是否记住当前筛选条件的值
+// 控制弹窗再次打开时是否沿用上次填写的筛选条件。
 const isStorageSearchFormValue = ref(false);
 
-// 搜索表单实例
+// 用于回填父页面筛选条件的表单实例。
 const searchFormRef = ref<SearchFormRef>();
 
-// 搜索加载中
+// 防抖搜索期间显示匹配状态，避免用户误认为字段列表为空。
 const searchLoading = ref(false);
 
-// 沒有数据
+// 关键字过滤后没有可展示字段时显示空状态。
 const noDataForSearch = ref(false);
 
-// 筛选字段的搜索关键字
+// 当前导出字段过滤关键字。
 const keyword = ref<string>("");
 
-// 筛选字段是否全选
+// 当前可见导出字段是否全部选中。
 const checkAll = ref<boolean>(true);
 
-// 全选不确定状态
+// 可见字段部分选中时显示半选状态。
 const isIndeterminate = ref(false);
 
-// 导出字段列表
+// 根据表格列配置生成的可导出字段状态列表。
 const exportFields = ref<Array<Record<string, any>>>([]);
 
-// 处理信息
+// 控制虚拟进度展示和实际导出任务状态。
 const progressInfo = reactive({
     isShow: false, // 是否显示处理进度
     isLoading: false // 是否正在导出数据
 });
 
-// 当前选中的数据列表
+let exportTimerId: number | undefined;
+
+/**
+ * 清理延迟导出定时器，弹窗关闭、重新提交或组件卸载时调用。
+ * @returns 无返回值；会取消未执行的导出任务并重置定时器 ID。
+ */
+const clearExportTimer = function () {
+    if (exportTimerId) {
+        clearTimeout(exportTimerId);
+        exportTimerId = undefined;
+    }
+};
+
+// 当前保留在导出文件中的字段。
 const selectedFields = computed(() => exportFields.value.filter(item => item.selected));
 
-// 至少选择列的数量
+// 固定列组成的最小字段集合，避免导出缺少必要信息。
 const minSelecedFields = computed(() => exportFields.value.filter(item => item.disabled));
 
-// 初始化筛选条件的值
+/**
+ * 初始化导出弹窗筛选条件，弹窗打开或搜索字段变化时触发。
+ * @returns 无返回值；在未记住筛选项时会把已搜索条件回填到搜索表单字段。
+ */
 const initSearchFieldsValue = function () {
     if (!isStorageSearchFormValue.value && searchFormRef.value) {
+        /**
+         * 回填搜索表单字段值。
+         * @param formFields 当前导出弹窗中的搜索字段配置列表。
+         * @returns 无返回值；会把父页面已搜索条件写入对应字段值。
+         */
         searchFormRef.value!.changeFormFields(function (formFields: SearchFormField[]) {
             formFields.forEach(fieldItem => {
                 if (fieldItem.props) {
@@ -138,7 +161,10 @@ const initSearchFieldsValue = function () {
     }
 };
 
-// 初始化导出字段列表
+/**
+ * 初始化可导出的字段列表，根据表格列配置生成导出字段。
+ * @returns 无返回值；会重建导出字段列表并默认选中可导出列。
+ */
 const initExportFields = function () {
     exportFields.value = [];
     props.tableColumns.forEach(column => {
@@ -154,15 +180,22 @@ const initExportFields = function () {
     });
 };
 
-// 弹窗关闭事件
+/**
+ * 关闭 Excel 导出弹窗，弹窗关闭动画结束后触发。
+ * @returns 无返回值；会清理导出定时器、重置进度状态，并通过 update:isShow 同步父组件的 v-model 状态。
+ */
 const dialogClosed = function () {
+    clearExportTimer();
+    progressInfo.isShow = false;
+    progressInfo.isLoading = false;
     emits("update:isShow", false);
 };
 
 /**
- * 复选框check变化
- * @param selected check的值
- * @param isCheckAll 是否全选
+ * 处理导出字段复选框变化，支持全选和单字段勾选场景。
+ * @param selected 当前复选框选中状态。
+ * @param isCheckAll 是否由全选复选框触发。
+ * @returns 无返回值；会同步导出字段选中状态、全选状态和半选状态。
  */
 const checkChange = function (selected: boolean, isCheckAll: boolean) {
     if (isCheckAll) {
@@ -181,7 +214,10 @@ const checkChange = function (selected: boolean, isCheckAll: boolean) {
     }
 };
 
-// 搜索（防抖）
+/**
+ * 防抖执行导出字段搜索，根据关键字过滤字段显示状态。
+ * @returns 无返回值；会更新字段显示状态、全选/半选状态、搜索加载状态和空结果状态。
+ */
 const searchDebounce = debounce(function () {
     exportFields.value.forEach(item => {
         item.isShow = (item.name as string).includes(keyword.value);
@@ -191,32 +227,49 @@ const searchDebounce = debounce(function () {
     noDataForSearch.value = exportFields.value.every(item => !item.isShow);
 }, 200);
 
-// 搜索操作
+/**
+ * 搜索输入框内容变化时触发导出字段搜索。
+ * @returns 无返回值；会开启搜索加载状态并调用防抖搜索逻辑。
+ */
 const searchHandle = function () {
     searchLoading.value = true;
     searchDebounce();
 };
 
-// 导出功能
+/**
+ * 提交 Excel 导出任务，点击“确定导出”按钮时触发。
+ * @returns 无返回值；加载中会直接跳过，否则会展示虚拟进度、延迟执行下载，失败时提示错误并最终关闭加载状态。
+ */
 const submitHandle = function () {
     if (progressInfo.isLoading) {
         return;
     }
     progressInfo.isShow = true;
     progressInfo.isLoading = true;
-    setTimeout(
+    clearExportTimer();
+    exportTimerId = window.setTimeout(
         async () => {
-            await commonApi.download({
-                type: "a",
-                url: tempateFile,
-                fileName: "订单数据导出(" + dateFormat(Date.now()) + ").xlsx"
-            });
-            progressInfo.isLoading = false;
+            exportTimerId = undefined;
+            try {
+                await commonApi.download({
+                    type: "a",
+                    url: tempateFile,
+                    fileName: "订单数据导出(" + dateFormat(Date.now()) + ").xlsx"
+                });
+            } catch {
+                ElMessage.error("导出失败，请稍后再试");
+            } finally {
+                progressInfo.isLoading = false;
+            }
         },
         parseInt((Math.random() * 1000 * 10).toFixed(0), 10)
     );
 };
 
+/**
+ * 监听表格列配置变化并刷新导出字段列表。
+ * @returns 无返回值；会在列配置变化时重新初始化导出字段。
+ */
 watch(
     () => props.tableColumns,
     () => initExportFields(),
@@ -225,15 +278,27 @@ watch(
     }
 );
 
+/**
+ * 监听弹窗显示状态，打开时初始化弹窗内容。
+ * @returns 无返回值；会同步内部弹窗显示状态并初始化筛选条件。
+ */
 watch(
     () => props.isShow,
     value => {
+        dialogVisible.value = value;
         if (value) {
-            dialogVisible.value = value;
             initSearchFieldsValue();
         }
     }
 );
+
+/**
+ * 组件卸载时清理未执行的导出定时器。
+ * @returns 无返回值；会取消仍在等待中的导出任务。
+ */
+onUnmounted(() => {
+    clearExportTimer();
+});
 </script>
 <style lang="scss" scoped>
 .header-content {

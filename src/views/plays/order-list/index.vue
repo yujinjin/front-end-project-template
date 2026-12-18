@@ -1,6 +1,6 @@
 <!--
- * @创建者: yujinjin9@126.com
- * @描述: 订单查询页面
+ * @file index
+ * @description 订单查询页面
 -->
 <template>
     <search-page v-bind="searchConfigData" ref="searchPageRef" @select-rows-change="selectRowsChangeHandle">
@@ -61,11 +61,10 @@
         />
         <view-order-details-dialog v-if="isShowViewOrderDetailsDialog" :row="selectedRow" @close="isShowViewOrderDetailsDialog = false" />
         <excel-export-dialog
-            :is-show="isShowExcelExportDialog"
+            v-model:is-show="isShowExcelExportDialog"
             :search-fields="searchConfigData.searchFormProps.fields"
             :table-columns="searchConfigData.dataTableProps.columns"
             :search-form-value="searchFormValue"
-            @close="isShowExcelExportDialog = false"
         />
         <add-or-update-form-dialog v-if="isShowAddOrUpdateFormDialog" v-model:is-show="isShowAddOrUpdateFormDialog" @refresh="refreshHandle" />
     </search-page>
@@ -84,28 +83,28 @@ import customerColumnDialog from "@views/components/customer-column-dialog.vue";
 import demoAPI from "@api/demo";
 import { HANDLE_CODES } from "@/services/constants";
 
-// search page 组件
+// SearchPage 实例用于触发查询、读取筛选值和更新列状态。
 const searchPageRef = ref<SearchPageRef>();
 
-// 是否显示自定义列信息弹窗
+// 自定义列弹窗的显示状态。
 const isShowCustomerColumnDialog = ref(false);
 
-// 是否显示订单详情信息弹窗
+// 订单详情弹窗的显示状态。
 const isShowViewOrderDetailsDialog = ref(false);
 
-// 是否显示excel导出弹窗
+// Excel 导出弹窗的 v-model 状态。
 const isShowExcelExportDialog = ref(false);
 
-// 是否显示新增弹窗
+// 新增订单弹窗的 v-model 状态。
 const isShowAddOrUpdateFormDialog = ref(false);
 
-// 当前选中数据列
+// 当前操作对应的订单行，用于打开详情弹窗。
 const selectedRow = ref();
 
-// 搜索表单值
+// 打开导出弹窗时暂存当前筛选条件，供导出表单回填。
 const searchFormValue = ref({});
 
-// 当前订单统计数据
+// 顶部状态筛选按钮展示的订单数量汇总。
 const orertReportData = reactive({
     allCount: 0,
     pendingCount: 0,
@@ -116,23 +115,44 @@ const orertReportData = reactive({
     refundedCount: 0
 });
 
-// 数据刷新操作
+/**
+ * 刷新订单列表数据，订单状态筛选变化或子弹窗保存成功后触发。
+ * @returns 无返回值；会调用 search-page 查询方法重新加载列表数据。
+ */
 const refreshHandle = async function () {
+    // 复用 search-page 的查询入口，确保状态筛选变化和弹窗保存后的列表刷新使用同一套分页逻辑。
     await searchPageRef.value!.query();
 };
 
-// 当前选择的数据变化事件
+/**
+ * 处理表格勾选行变化，表格选择项变化时触发。
+ * @param rows 当前选中的订单行数据。
+ * @returns 无返回值；会根据选中数量和订单状态更新批量取消按钮禁用状态。
+ */
 const selectRowsChangeHandle = function (rows: any[]) {
+    /**
+     * 根据当前选中订单更新操作按钮状态。
+     * @param actionButtons 搜索页当前操作按钮列表。
+     * @returns 无返回值；会禁用或启用批量取消按钮。
+     */
+    // 通过 search-page 更新操作栏，而不是在页面内复制按钮配置，避免按钮状态与表格选择状态脱节。
     searchPageRef.value?.changeButtons((actionButtons: ActionButton[]) => {
         const button = actionButtons.find(button => button.handleCode === HANDLE_CODES.BATCHCANCEL);
         if (!button) {
             return;
         }
+        // 批量取消要求至少选中一条记录，且所有选中订单都必须处于待取消状态。
         button.disabled = rows.length === 0 || rows.some(row => row.orderStatus !== 10);
     });
 };
 
-// 显示菜单相关操作信息弹
+/**
+ * 根据操作码打开对应订单弹窗，点击搜索页操作按钮时触发。
+ * @param row 当前操作关联的订单行数据。
+ * @param options 操作按钮参数对象。
+ * @param options.handleCode 操作码，用于区分新增、自定义列和查看详情。
+ * @returns 无返回值；会设置当前选中行并切换对应弹窗显示状态。
+ */
 const showDialogHandle = function (row: any, { handleCode }: { handleCode: string }) {
     if (HANDLE_CODES.CREATE === handleCode) {
         // 展示新增订单弹窗
@@ -148,7 +168,13 @@ const showDialogHandle = function (row: any, { handleCode }: { handleCode: strin
     }
 };
 
-// 渠道订单操作
+/**
+ * 取消订单操作，点击单条取消或批量取消按钮时触发。
+ * @param rows 单条订单行或批量订单行列表。
+ * @param options 操作按钮参数对象。
+ * @param options.handleCode 操作码，用于判断单条取消还是批量取消。
+ * @returns 无返回值；会弹出确认框，确认后调用接口更新订单状态，成功后提示并刷新列表；取消确认或接口失败时由调用链抛出。
+ */
 const cancelOrderHandle = async function (rows: any, { handleCode }: { handleCode: string }) {
     let tips = "确定要取消当前选中的订单信息吗?";
     if (handleCode === HANDLE_CODES.CANCEL) {
@@ -162,26 +188,38 @@ const cancelOrderHandle = async function (rows: any, { handleCode }: { handleCod
         cancelButtonText: "取消",
         type: "warning"
     });
-    await demoAPI.batchUpdateOrderStatus({ orderNoList: rows.map((row: any) => row.orderNo), status: 10 });
+    // 只有确认框通过后才提交批量状态变更，避免取消确认时误调用接口。
+    await demoAPI.batchUpdateOrderStatus({ orderNoList: rows.map((row: any) => row.orderNo), status: -1 });
     ElMessage({
         customClass: "custom-message",
         message: "操作成功",
         type: "success"
     });
+    // 状态更新成功后重新查询列表，使订单状态和顶部汇总立即与服务端一致。
     refreshHandle();
 };
 
-// excel 导出
+/**
+ * 打开 Excel 导出弹窗，点击导出操作按钮时触发。
+ * @returns 无返回值；会保存当前已搜索条件并显示导出弹窗。
+ */
 const excelExportHandle = function () {
+    // 在打开弹窗前保存当前筛选值，导出表单据此回填而不影响主列表查询状态。
     searchFormValue.value = searchPageRef.value!.getSearchedValue();
     isShowExcelExportDialog.value = true;
 };
 
-// 修改数据列展示状态操作
+/**
+ * 保存自定义列展示状态，自定义列弹窗点击应用后触发。
+ * @param columnKeys 当前需要展示的数据列 key 列表。
+ * @returns 无返回值；会等待 search-page 实例就绪后更新表格列显示状态。
+ */
 const saveColumnShowStatusHandle = async function (columnKeys: string[]) {
     if (!searchPageRef.value) {
+        // 弹窗可能先于 search-page 完成挂载，等待下一轮渲染后再更新表格列。
         await nextTick();
     }
+    // 将列配置交回 search-page，由表格组件统一处理列显示状态。
     searchPageRef.value?.updateTableColumnsShowStatus(columnKeys);
 };
 

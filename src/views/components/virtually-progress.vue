@@ -1,6 +1,6 @@
 <!--
- * @创建者: yujinjin9@126.com
- * @描述: 虚构的进度条
+ * @file virtually-progress
+ * @description 虚构的进度条
 -->
 <template>
     <div class="virtually-progress">
@@ -13,12 +13,12 @@ import { type ProgressProps } from "element-plus";
 import { type PropType, onUnmounted, ref, watch, onMounted, computed } from "vue";
 
 const props = defineProps({
-    // 实际进度是否完成
+    // 真实任务完成后，虚拟进度会加速并收敛到 100%。
     finished: {
         type: Boolean,
         default: false
     },
-    // 进度条成长的比例,数值在(0, 1)之间
+    // 未完成任务时每次推进的基础比例，必须位于 0 和 1 之间。
     ratio: {
         type: Number,
         default: 0.1,
@@ -26,7 +26,7 @@ const props = defineProps({
             return value < 1 && value > 0;
         }
     },
-    // 进度条成长变化的间隔时间(单位：毫秒)
+    // 推进定时器间隔，数值越小动画越频繁。
     time: {
         type: Number,
         default: 500
@@ -39,21 +39,24 @@ const props = defineProps({
     }
 });
 
-// 进度条完成之后事件
+// 仅在虚拟进度达到 100% 后通知父组件，避免过早结束任务展示。
 const emits = defineEmits(["afterFinished"]);
 
-// 进度条值
+// 当前展示进度，真实任务完成前最高保持在 99%。
 const percentage = ref(0);
 
-// 定时器ID
+// 用于在重启和卸载时清理进度推进定时器。
 let timeIntervalId = 0;
 
-// 进度条自定义属性
+// 默认启用条内文字和紧凑高度，同时允许调用方覆盖其他属性。
 const progressAttributes = computed<ProgressProps>(() => {
     return Object.assign({ textInside: true, strokeWidth: 26 }, props.progress);
 });
 
-// 开始运行
+/**
+ * 启动虚拟进度条动画，组件挂载或实际任务重新开始时触发。
+ * @returns 无返回值；会重置进度、清理旧定时器，并根据实际完成状态推进进度与触发完成事件。
+ */
 const start = function () {
     percentage.value = 0;
     if (timeIntervalId) {
@@ -84,6 +87,10 @@ const start = function () {
     }, props.time);
 };
 
+/**
+ * 监听实际任务完成状态，任务重新变为未完成时重启虚拟进度。
+ * @returns 无返回值；会在 finished 为 false 时调用 start 重置进度动画。
+ */
 watch(
     () => props.finished,
     value => {
@@ -93,10 +100,18 @@ watch(
     }
 );
 
+/**
+ * 组件挂载后立即启动虚拟进度动画。
+ * @returns 无返回值；会调用 start 初始化定时推进逻辑。
+ */
 onMounted(() => {
     start();
 });
 
+/**
+ * 组件卸载时清理进度条定时器。
+ * @returns 无返回值；会清除仍在运行的定时器以避免卸载后继续更新状态。
+ */
 onUnmounted(() => {
     if (timeIntervalId) {
         window.clearInterval(timeIntervalId);

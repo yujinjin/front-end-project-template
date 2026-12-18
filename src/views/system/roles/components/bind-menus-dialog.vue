@@ -58,7 +58,7 @@
 <script setup lang="ts">
 import { type PropType, ref, watch, nextTick } from "vue";
 import { Search, Delete, InfoFilled } from "@element-plus/icons-vue";
-import { ElLoading, ElTable, ElMessage } from "element-plus";
+import { ElLoading, ElMessage, type TableInstance } from "element-plus";
 import { debounce } from "@yujinjin/utils";
 import systemAPI from "@api/system";
 import logs from "@/services/logs";
@@ -93,7 +93,7 @@ const keyword = ref("");
 const menuList = ref<Record<string, any>[]>([]);
 
 // 数据表格ref
-const dataTableRef = ref<InstanceType<typeof ElTable>>();
+const dataTableRef = ref<TableInstance>();
 
 // 数据列表
 const dataList = ref<Record<string, any>[]>([]);

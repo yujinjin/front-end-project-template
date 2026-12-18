@@ -133,7 +133,8 @@ const init = async function () {
                 return false;
             });
         });
-        searchConfigData.dataTableProps.columns.find(item => {
+        const columns = searchConfigData.dataTableProps.columns as Array<{ prop?: string; data?: Array<{ label: string; value: string }> }>;
+        columns.find(item => {
             if (item.prop === "moduleCode") {
                 item.data = moduleList.value.map(item => ({ label: item.name, value: item.code }));
                 return true;

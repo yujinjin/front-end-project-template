@@ -1,6 +1,6 @@
 <!--
- * @创建者: yujinjin9@126.com
- * @描述: 欢迎页面
+ * @file welcome
+ * @description 欢迎页面
 -->
 <template>
     <div class="welcome">
@@ -33,6 +33,10 @@ const dataStorages = storageStore();
 const loginUserInfo = dataStorages.loginUserInfo;
 
 // 问候语
+/**
+ * 根据当前小时生成欢迎页问候语，页面渲染时由 computed 自动求值。
+ * @returns 返回当前时间段对应的问候语文本；不修改组件状态。
+ */
 const civilityText = computed(() => {
     const hour = dayjs().hour();
     if (hour < 6) {
@@ -49,7 +53,7 @@ const civilityText = computed(() => {
     return "夜深了现在是晚上" + hour + "点";
 });
 
-// 快捷链接列表
+// 首页入口列表，新增页面时需同步维护路由路径和展示图标。
 const quickLinks = [
     { name: "play-cache", path: "/play/cache", icon: "icomoon-floppy-disk", title: "缓存路由测试" },
     { name: "play-details", path: "/play/details", icon: "icomoon-eye", title: "详情页路由测试" },

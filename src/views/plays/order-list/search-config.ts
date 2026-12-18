@@ -1,6 +1,6 @@
-/*
- * @创建者: yujinjin9@126.com
- * @描述: 订单查询配置
+/**
+ * @file 订单列表查询配置
+ * @description 生成订单页面的搜索表单、操作栏和数据表格配置，统一约束查询字段与展示列。
  */
 import { type DataTableColumn, type SearchFormField, type ActionBarProps } from "@yujinjin/cms-components";
 import dayjs from "dayjs";
@@ -8,6 +8,15 @@ import { DEVICE_SOURCE_ENUM, ORDER_STATUS_ENUM } from "./constants";
 import demoAPI from "@api/demo";
 import { HANDLE_CODES } from "@/services/constants";
 
+/**
+ * 生成订单列表页面的搜索表单、操作栏和数据表格配置。
+ * @param params 页面回调和统计数据对象。
+ * @param params.showDialogHandle 打开订单新增或查看弹窗的回调。
+ * @param params.excelExportHandle 导出 Excel 的回调。
+ * @param params.cancelOrderHandle 取消订单的回调。
+ * @param params.orertReportData 订单统计数据对象，会在查询响应处理中被更新。
+ * @returns 返回订单列表页面所需的组件配置对象。
+ */
 export default function ({ showDialogHandle, excelExportHandle, cancelOrderHandle, orertReportData }: any) {
     return {
         searchFormProps: {
@@ -92,6 +101,11 @@ export default function ({ showDialogHandle, excelExportHandle, cancelOrderHandl
             },
             query: demoAPI.queryPageOrderList,
             // 查询参数处理
+            /**
+             * 将搜索表单参数转换为订单列表接口参数。
+             * @param parameters 原始查询参数，会被就地删除 dateRange 并转换设备来源。
+             * @returns 返回处理后的查询参数对象。
+             */
             queryParametersProcess(parameters: any) {
                 if (parameters.dateRange && parameters.dateRange.length > 0) {
                     parameters.startDate = parameters.dateRange[0];
@@ -103,6 +117,11 @@ export default function ({ showDialogHandle, excelExportHandle, cancelOrderHandl
                 }
                 return parameters;
             },
+            /**
+             * 将订单列表接口响应转换为表格分页数据并同步统计卡片数据。
+             * @param queryResult 接口返回的订单分页和统计数据。
+             * @returns 返回表格组件需要的 total 和 rows。
+             */
             queryResponseProcess(queryResult: Record<string, any>) {
                 orertReportData.allCount = queryResult.allCount || 0;
                 orertReportData.pendingCount = queryResult.pendingCount || 0;
@@ -117,12 +136,14 @@ export default function ({ showDialogHandle, excelExportHandle, cancelOrderHandl
                 {
                     label: "选择",
                     type: "selection",
+                    fixed: "left",
                     align: "center",
                     width: 50
                 },
                 {
                     label: "订单编号",
                     prop: "orderNo",
+                    fixed: "left",
                     minWidth: 150,
                     slot: "dataTable_orderNo"
                 },
@@ -130,6 +151,7 @@ export default function ({ showDialogHandle, excelExportHandle, cancelOrderHandl
                     label: "订单状态",
                     prop: "orderStatus",
                     type: "enum",
+                    fixed: "left",
                     slotHeader: "dataTable_orderStatusHeader",
                     width: 100,
                     data: ORDER_STATUS_ENUM
@@ -230,6 +252,11 @@ export default function ({ showDialogHandle, excelExportHandle, cancelOrderHandl
                         {
                             contents: "取消订单",
                             handleCode: HANDLE_CODES.CANCEL,
+                            /**
+                             * 控制取消订单按钮是否展示。
+                             * @param row 当前表格行订单数据。
+                             * @returns 仅待付款订单返回 true。
+                             */
                             display: function (row: any) {
                                 return row.orderStatus === 10;
                             },

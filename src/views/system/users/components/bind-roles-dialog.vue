@@ -59,7 +59,7 @@
 <script setup lang="ts">
 import { type PropType, ref, watch } from "vue";
 import { Search, Delete } from "@element-plus/icons-vue";
-import { ElTable, ElMessage } from "element-plus";
+import { ElMessage, type TableInstance } from "element-plus";
 import { debounce } from "@yujinjin/utils";
 import systemAPI from "@api/system";
 import logs from "@/services/logs";
@@ -101,7 +101,7 @@ const keyword = ref("");
 const modules = ref<string[]>([]);
 
 // 角色数据表格ref
-const roleTableRef = ref<InstanceType<typeof ElTable>>();
+const roleTableRef = ref<TableInstance>();
 
 // 数据列表
 const dataList = ref<Record<string, any>[]>([]);

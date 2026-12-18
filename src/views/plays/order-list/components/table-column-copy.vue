@@ -2,7 +2,7 @@
     <div class="table-column-copy">
         <span class="text">{{ value || "-" }}</span>
         <el-tooltip v-if="value" effect="dark" :content="copyTips">
-            <div ref="elIconRef" class="icon-box">
+            <div class="icon-box">
                 <el-icon @click="copyTextHandle">
                     <DocumentCopy />
                 </el-icon>
@@ -11,7 +11,6 @@
     </div>
 </template>
 <script setup lang="ts">
-import { ref } from "vue";
 import { DocumentCopy } from "@element-plus/icons-vue";
 import { useClipboard } from "@vueuse/core";
 import { ElMessage } from "element-plus";
@@ -27,21 +26,26 @@ const props = defineProps({
     }
 });
 
-const elIconRef = ref<HTMLDivElement>();
-
 const { copy, isSupported } = useClipboard({ legacy: true });
 
-// 复制操作
+/**
+ * 复制当前单元格文本，点击复制图标时触发。
+ * @returns 无返回值；浏览器不支持或复制失败时展示错误提示，成功时展示成功提示。
+ */
 const copyTextHandle = async function () {
     if (!isSupported.value) {
         ElMessage.error("您的浏览器不支持 Clipboard API");
         return;
     }
-    await copy(props.value!);
-    ElMessage({
-        message: "已复制.",
-        type: "success"
-    });
+    try {
+        await copy(props.value!);
+        ElMessage({
+            message: "已复制.",
+            type: "success"
+        });
+    } catch {
+        ElMessage.error("复制失败，请手动复制");
+    }
 };
 </script>
 <style lang="scss" scoped>

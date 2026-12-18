@@ -1,6 +1,6 @@
 <!--
- * @创建者: yujinjin9@126.com
- * @描述: PC端动态表单设计器
+ * @file index
+ * @description PC端动态表单设计器
 -->
 <template>
     <div class="form-design">
@@ -12,21 +12,11 @@
     </div>
 </template>
 <script setup lang="ts">
-// import { onMounted, onUnmounted, ref, reactive, watch, computed, nextTick } from "vue";
-// import type { Ref, ComputedRef } from "vue";
-// import { Router, useRouter } from "vue-router";
-// import { storageStore, eventsStore } from "@/stores";
-
-// 全局路由对象
-// const router: Router = useRouter();
-
-// vuex
-// const storageData = storageStore();
-
-// const props = defineProps({})
-
-// const emits = defineEmits([""])
-const dataList = new Array(20).fill(0).map(item => ({ name: "name" + item, value: item }));
+/**
+ * 动态表单设计器的演示字段列表。
+ * 当前页面仅用于展示设计器布局，字段数据暂不连接真实表单配置；接入真实配置时应保留字段标识与展示名称的映射关系。
+ */
+const dataList = new Array(20).fill(0).map((_, index) => ({ name: "name" + index, value: index }));
 </script>
 <style lang="scss" scoped>
 .tpl {

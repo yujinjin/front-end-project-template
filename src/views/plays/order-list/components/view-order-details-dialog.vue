@@ -1,6 +1,6 @@
 <!--
- * @创建者: yujinjin9@126.com
- * @描述: 查看订单详情信息弹窗
+ * @file view-order-details-dialog
+ * @description 查看订单详情信息弹窗
 -->
 <template>
     <el-dialog v-model="dialogVisible" title="查看订单详细信息" align-center append-to-body class="common-dialog" width="800px" @closed="dialogClosed">
@@ -125,6 +125,7 @@
                         {{ afterSalesItem.logisticsNumbers }}
                     </el-descriptions-item>
                     <el-descriptions-item label="退款金额">
+                        <!-- 退款金额为 0 或缺失时统一显示占位符，避免详情页出现空白。 -->
                         {{ (afterSalesItem.refundAmount && numberFormat(afterSalesItem.refundAmount, 2)) || "-" }}
                     </el-descriptions-item>
                     <el-descriptions-item label="售后原因">
@@ -170,7 +171,10 @@ const emits = defineEmits(["close"]);
 // 当前激活的折叠面板列表
 const activeCollapseNames = ref(["1", "2", "3", "4", "5", "6"]);
 
-// 弹窗关闭事件
+/**
+ * 关闭订单详情弹窗，弹窗关闭动画结束或详情加载失败时触发。
+ * @returns 无返回值；会向父组件发送 close 事件。
+ */
 const dialogClosed = function () {
     emits("close", false);
 };
@@ -235,6 +239,11 @@ const goodsDataTableFields: DataTableColumn<any>[] = [
         prop: "totalAmount",
         type: "number",
         digit: 2,
+        /**
+         * 计算商品行小计金额。
+         * @param row 当前商品行数据。
+         * @returns 返回价格与数量相乘后的字符串；不修改行数据。
+         */
         formatter: function (row: any) {
             return String(row.price * row.quantity);
         },
@@ -269,12 +278,20 @@ const couponDataTableFields: DataTableColumn<any>[] = [
     }
 ];
 
-// 获取枚举值
+/**
+ * 根据枚举值获取展示文本。
+ * @param value 需要匹配的枚举值。
+ * @param datas 枚举数据列表，需包含 value 和 label 字段。
+ * @returns 返回匹配到的枚举文本；未匹配时返回占位符“-”。
+ */
 const getEnumText = function (value: string | number, datas: Array<Record<string, string | number>>) {
     return datas.find(item => item.value === value)?.label || "-";
 };
 
-// 初始化
+/**
+ * 初始化订单详情弹窗数据，组件创建后立即请求订单详情。
+ * @returns 无返回值；成功时写入订单详情并显示弹窗，失败时关闭弹窗并通知父组件。
+ */
 const init = async function () {
     try {
         orderDetails.value = (await demoAPI.queryOrderDetails(props.row!.orderNo, { isShowLoading: true })) as Record<string, any>;

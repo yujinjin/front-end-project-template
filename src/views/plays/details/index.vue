@@ -1,6 +1,6 @@
 <!--
- * @创建者: yujinjin9@126.com
- * @描述: 详情页路由测试
+ * @file index
+ * @description 详情页路由测试
 -->
 <template>
     <div class="play-details">
@@ -46,11 +46,18 @@ const inputForm = reactive({
 
 const pageViews = pageViewsStore();
 
+/**
+ * 路由参数变化时同步当前页面 ID，验证同组件不同参数的展示行为。
+ * @returns 无返回值；会将新路由 query.id 写入表单参数字段。
+ */
 onBeforeRouteUpdate(to => {
     inputForm.parameterId = to.query.id as string;
 });
 
-// 打开新tab页
+/**
+ * 打开新的详情页标签，点击验证按钮时触发。
+ * @returns 无返回值；会生成随机 ID 并通过 iframe 消息服务打开新标签页。
+ */
 const openNewTabPageHandle = function () {
     const id = randomId();
     pageViews.openPageByTabPage({ url: "/play/details?id=" + id, fromPageId: pageViews.visitedViews[pageViews.currentVisiteIndex].id, title: "详情路由(" + id + ")" });

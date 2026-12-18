@@ -1,6 +1,6 @@
-/*
- * @创建者: yujinjin9@126.com
- * @描述: app数据管理入口文件
+/**
+ * @file Pinia store 注册入口
+ * @description 创建应用唯一 Pinia 实例并集中导出各业务 store。
  */
 import { createPinia } from "pinia";
 import eventsStore from "./event";

@@ -15,7 +15,7 @@
 <script setup lang="ts">
 import { type Router } from "vue-router";
 import { ref, watch } from "vue";
-import { ElMessageBox, ElScrollbar } from "element-plus";
+import { ElMessageBox } from "element-plus";
 import { useRouter } from "vue-router";
 import { type MenuTree } from "../menu-tree";
 import menuList from "./menu-list.vue";
@@ -35,8 +35,6 @@ const router: Router = useRouter();
 
 // 当前选中的菜单ID
 const currentMenuId = ref<string>();
-
-const scrollbarRef = ref<InstanceType<typeof ElScrollbar>>();
 
 const isLoadingForMenus = ref(true);
 

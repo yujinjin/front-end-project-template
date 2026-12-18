@@ -1,6 +1,6 @@
 /**
- * 作者：yujinjin9@126.com
- * 描述：交互式数据请求
+ * @file 统一 HTTP 请求封装
+ * @description 基于 Axios 统一处理请求配置、延迟全屏 Loading、响应提取和用户错误提示。
  */
 import { type AxiosRequestHeaders, type AxiosRequestConfig, type InternalAxiosRequestConfig, type AxiosResponse, type AxiosError } from "axios";
 import axios from "axios";
@@ -10,31 +10,31 @@ import config from "@/config";
 import logs from "@/services/logs";
 
 export interface RequestConfig extends AxiosRequestConfig {
-    // 是否让框架自动显示错误提示信息
+    /** 是否让请求层自动向用户显示错误提示。 */
     isShowError?: boolean;
 
-    // 是否处理返回的response数据，默认系统框架会处理数据
+    /** 是否提取统一响应中的 data，默认由请求层处理。 */
     isResultData?: boolean;
 
-    // 是否显示loading加载
+    /** 是否显示延迟全屏 Loading。 */
     isShowLoading?: boolean;
 
-    // 延迟加载定时器ID
+    /** 延迟 Loading 定时器句柄，仅由请求拦截器内部维护。 */
     showLoadingTimerId?: number;
 }
 
 // 拦截请求配置
 export interface InternalRequestConfig extends InternalAxiosRequestConfig {
-    // 是否让框架自动显示错误提示信息
+    /** 是否让请求层自动向用户显示错误提示。 */
     isShowError?: boolean;
 
-    // 是否处理返回的response数据，默认系统框架会处理数据
+    /** 是否提取统一响应中的 data，默认由请求层处理。 */
     isResultData?: boolean;
 
-    // 是否显示loading加载
+    /** 是否显示延迟全屏 Loading。 */
     isShowLoading?: boolean;
 
-    // 延迟加载定时器ID
+    /** 延迟 Loading 定时器句柄，仅由请求拦截器内部维护。 */
     showLoadingTimerId?: number;
 }
 
@@ -64,6 +64,11 @@ export interface HttpError extends AxiosError {
     response?: HttpResponse;
 }
 
+/**
+ * 创建一次带项目默认配置和统一拦截逻辑的 HTTP 请求。
+ * @param requestConfig 单次请求配置，会覆盖默认 Axios 配置和自定义框架配置。
+ * @returns 返回请求 Promise；成功时按 isResultData 返回业务 data、完整响应数据或 blob 响应，失败时返回 rejected Promise。
+ */
 export default function request<T>(requestConfig: RequestConfig): Promise<HttpResponse<T> | ResponseData<T> | T> {
     // 自定义非axios的配置
     const customerOptions = {
@@ -75,13 +80,47 @@ export default function request<T>(requestConfig: RequestConfig): Promise<HttpRe
         isShowLoading: false
     };
 
+    /**
+     * 判断响应体是否为可读取字段的普通对象。
+     * @param data 待判断的响应体。
+     * @returns 是非数组对象时返回 true，否则返回 false。
+     */
+    const isResponseDataObject = function (data: unknown): data is Partial<ResponseData> {
+        return !!data && typeof data === "object" && !Array.isArray(data);
+    };
+
+    /**
+     * 构造统一的失败响应数据。
+     * @param message 错误提示文案，可为空。
+     * @param details 接口返回的原始错误详情或异常数据。
+     * @returns 返回 success 为 false、data 为 null 的统一错误对象。
+     */
+    const createResponseError = function (message?: string, details?: any): ResponseData<null> {
+        return {
+            success: false,
+            error: {
+                message,
+                details
+            },
+            data: null
+        };
+    };
+
     // 自定义拦截器配置
     const customerInterceptor = {
+        /**
+         * 请求发起前的总开关拦截点。
+         * @returns 当前固定返回 resolved true，保留给业务扩展是否继续请求。
+         */
         before: function () {
             return Promise.resolve(true);
         }, // 开始请求数据时的函数，返回Promise,如果是false就不再去请求数据
         request: {
-            // 在发送请求之前的函数
+            /**
+             * 发送请求前处理 loading 等框架扩展配置。
+             * @param axiosConfig Axios 内部请求配置。
+             * @returns 返回处理后的请求配置。
+             */
             before: function (axiosConfig: InternalRequestConfig) {
                 //如果配置传入显示加载选项就显示加载项
                 if (axiosConfig.isShowLoading === true) {
@@ -92,7 +131,11 @@ export default function request<T>(requestConfig: RequestConfig): Promise<HttpRe
                 }
                 return axiosConfig;
             },
-            // 在发送请求之前的error函数
+            /**
+             * 处理请求发送阶段的异常。
+             * @param error Axios 请求异常对象。
+             * @returns 返回 rejected Promise，并在存在配置时记录接口错误日志。
+             */
             error: function (error: HttpError) {
                 if (error.config) {
                     // 直接JSON error对象在app环境中会报错，现在只能做config、xhr实例
@@ -103,10 +146,13 @@ export default function request<T>(requestConfig: RequestConfig): Promise<HttpRe
             }
         },
         response: {
-            // 在响应请求数据的函数
+            /**
+             * 统一处理接口响应数据格式、业务成功失败和 loading 关闭逻辑。
+             * @param response Axios 响应对象。
+             * @returns 成功时返回业务数据、完整响应数据或 blob 响应；业务失败或格式异常时返回 rejected Promise。
+             */
             before: function (response: HttpResponse) {
-                //对响应数据做些事
-                //如果配置传入显示加载选项就显示加载项
+                // 延迟显示的 loading 在短请求返回前可能尚未创建，此时只取消定时器。
                 if (response.config.isShowLoading === true) {
                     if (response.config.showLoadingTimerId) {
                         clearTimeout(response.config.showLoadingTimerId);
@@ -116,25 +162,31 @@ export default function request<T>(requestConfig: RequestConfig): Promise<HttpRe
                 }
                 if (response.config.responseType === "blob") {
                     return response;
-                } else if (response.data.success === true) {
-                    return response.config.isResultData ? response.data.data : response.data;
+                }
+                const responseData = response.data as ResponseData | undefined;
+                if (responseData?.success === true) {
+                    return response.config.isResultData ? responseData?.data : response.data;
                 }
                 if (response.config.isShowError) {
                     ElMessage({
-                        message: (response.data.error && response.data.error.message) || "很抱歉，服务出错，请稍后再试~",
+                        message: responseData?.error?.message || "很抱歉，服务出错，请稍后再试~",
                         type: "error"
                     });
-                    logs.warn("接口出错:" + JSON.stringify(response.data));
+                    logs.warn("接口出错:" + JSON.stringify(responseData));
                 }
-                return Promise.reject(response.data);
+                return Promise.reject(responseData);
             },
-            // 在发送请求数据的error函数
+            /**
+             * 统一处理网络异常和非 2xx HTTP 状态响应。
+             * @param error Axios 响应异常对象。
+             * @returns 返回包含统一错误结构的 rejected Promise，并按配置展示错误提示。
+             */
             error: function (error: HttpError) {
                 // 请求错误时做些事
-                const xhr: ResponseData = typeof error.response?.data === "object" ? error.response?.data : { error: { message: null }, success: false, data: null };
+                const xhr: ResponseData = isResponseDataObject(error.response?.data) ? (error.response?.data as ResponseData) : createResponseError();
                 let errorMessage = xhr.error?.details || xhr.error?.message;
                 if (!errorMessage) {
-                    switch (error.request.status) {
+                    switch (error.response?.status || error.request?.status) {
                         case 401:
                         case 403:
                             errorMessage = "当前账户信息有问题，请重新登录";
@@ -160,14 +212,14 @@ export default function request<T>(requestConfig: RequestConfig): Promise<HttpRe
                 }
                 logs.debug(errorMessage);
                 //如果配置传入显示加载选项就显示加载项
-                if (error.config.isShowLoading === true) {
+                if (error.config?.isShowLoading === true) {
                     if (error.config.showLoadingTimerId) {
                         clearTimeout(error.config.showLoadingTimerId);
                     } else {
                         loading.hide();
                     }
                 }
-                if (error.config.isShowError) {
+                if (error.config?.isShowError !== false) {
                     ElMessage({
                         message: errorMessage,
                         type: "error"
@@ -194,11 +246,18 @@ export default function request<T>(requestConfig: RequestConfig): Promise<HttpRe
         //定义允许的http响应内容的最大大小
         maxContentLength: 200000,
         transformRequest: [
+            /**
+             * 根据请求 Content-Type 序列化请求体。
+             * @param data 原始请求数据；为空时原样返回。
+             * @param headers 请求头，用于判断表单、文件或 JSON 提交方式。
+             * @returns 返回 URL 编码字符串、FormData 原对象或 JSON 字符串。
+             */
             function (data, headers: AxiosRequestHeaders) {
                 if (!data) {
                     return data;
                 }
                 if (headers["Content-Type"] === "application/x-www-form-urlencoded") {
+                    // 表单编码接口要求键值对格式，不能直接发送 JSON 字符串。
                     // 将数据转换为表单数据
                     const formData: Array<string> = [];
                     Object.keys(data).forEach(key => {
@@ -206,6 +265,7 @@ export default function request<T>(requestConfig: RequestConfig): Promise<HttpRe
                     });
                     return formData.join("&");
                 } else if ((headers["Content-Type"] as string)?.indexOf("multipart/form-data") !== -1) {
+                    // FormData 需要让浏览器自动补充 boundary，不能手动 JSON 序列化。
                     return data;
                 }
                 return JSON.stringify(data);
@@ -216,6 +276,11 @@ export default function request<T>(requestConfig: RequestConfig): Promise<HttpRe
         //auth: {},
         //指示是否跨站点访问控制请求,应该是用证书
         withCredentials: false,
+        /**
+         * 判断 HTTP 状态码是否应进入成功响应流程。
+         * @param status HTTP 响应状态码。
+         * @returns 2xx 状态码返回 true，其余状态码进入异常处理。
+         */
         validateStatus: function (status) {
             return status >= 200 && status < 300; // default
         },
@@ -232,12 +297,22 @@ export default function request<T>(requestConfig: RequestConfig): Promise<HttpRe
     const instance = axios.create(customerAxiosOptions);
     //添加请求拦截器
     instance.interceptors.request.use(
+        /**
+         * Axios 请求成功拦截器入口，转发到框架自定义请求前处理。
+         * @param axiosConfig Axios 内部请求配置。
+         * @returns 返回处理后的请求配置。
+         */
         function (axiosConfig: InternalRequestConfig) {
             if (customerInterceptor.request && customerInterceptor.request.before) {
                 return customerInterceptor.request.before(axiosConfig);
             }
             return axiosConfig;
         },
+        /**
+         * Axios 请求失败拦截器入口。
+         * @param error Axios 请求异常对象。
+         * @returns 返回自定义异常处理结果；未配置处理器时返回原异常。
+         */
         function (error: HttpError) {
             if (customerInterceptor.request && customerInterceptor.request.error) {
                 return customerInterceptor.request.error(error);
@@ -248,12 +323,22 @@ export default function request<T>(requestConfig: RequestConfig): Promise<HttpRe
 
     //添加响应拦截器
     instance.interceptors.response.use(
+        /**
+         * Axios 响应成功拦截器入口，转发到统一响应处理。
+         * @param response Axios 响应对象。
+         * @returns 返回统一响应处理结果。
+         */
         function (response: HttpResponse) {
             if (customerInterceptor.response && customerInterceptor.response.before) {
                 return customerInterceptor.response.before(response);
             }
             return response;
         },
+        /**
+         * Axios 响应失败拦截器入口。
+         * @param error Axios 响应异常对象。
+         * @returns 返回自定义异常处理结果；未配置处理器时无返回值。
+         */
         function (error: HttpError) {
             if (customerInterceptor.response && customerInterceptor.response.error) {
                 return customerInterceptor.response.error(error);

@@ -22,3 +22,7 @@ yarn-error.log*
 /index.html
 /package-lock.json
 .env.local
+docs/*
+.trae/*
+.claude/*
+openspec/*

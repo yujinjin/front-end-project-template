@@ -83,7 +83,10 @@ const refreshHandle = function () {
 const selectRowsChangeHandle = function (rows) {
     selectRows.value = rows;
     searchPageRef.value.changeButtons(buttons => {
-        buttons[1].props.disabled = rows.length === 0;
+        const batchUpdateButton = buttons.find(button => button.handleCode === HANDLE_CODES.BATCHUPDATE);
+        if (batchUpdateButton) {
+            batchUpdateButton.disabled = rows.length === 0;
+        }
     });
 };
 

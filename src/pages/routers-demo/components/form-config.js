@@ -16,15 +16,13 @@ export default function ({ actionType, row, saveHandle }) {
         },
         buttons: [
             {
-                text: "取消"
+                contents: "取消"
             },
             {
-                text: "保存",
+                contents: "保存",
                 click: saveHandle,
                 isShow: actionType === HANDLE_CODES.CREATE || actionType === HANDLE_CODES.UPDATE || actionType === HANDLE_CODES.COPY,
-                props: {
-                    type: "primary"
-                }
+                type: "primary"
             }
         ],
         inputFormProps: {

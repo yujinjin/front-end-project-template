@@ -4,34 +4,34 @@
  * @描述: 搜索页组件
 -->
 <template>
-    <div v-loading="isLoadingForInit" class="search-page">
+    <div v-loading="isLoadingForInit" class="cms-search-page">
         <search-form
             v-if="searchFormProps"
             v-bind="searchFormProps"
             ref="searchFormRef"
-            :page-name="pageName"
             :is-search-loading="isSearchLoading"
             @search="searchHandle"
             @change="searchValueChangeHandle"
-            @reset="resetHandle"
             @fields-change="searchFieldsChangeHandle"
         >
             <template v-for="name in distributeSlots.searchForm" #[name]="scope">
                 <slot :name="name" v-bind="scope"></slot>
             </template>
         </search-form>
-        <action-bar v-if="actionBarProps" v-bind="actionBarProps" ref="actionBarRef" :page-name="pageName" :select-rows="selectRows">
+        <action-bar v-if="actionBarProps" v-bind="actionBarProps" ref="actionBarRef" :select-rows="selectRows">
             <template v-for="name in distributeSlots.actionBar" #[name]="scope">
                 <slot :name="name" v-bind="scope"></slot>
             </template>
+            <template v-if="distributeSlots.actionBarDefault" #default>
+                <slot :name="distributeSlots.actionBarDefault"></slot>
+            </template>
         </action-bar>
         <data-table
-            v-if="dataTableInnerProps"
-            v-bind="dataTableInnerProps"
+            v-if="dataTableProps"
+            v-bind="dataTableProps"
             ref="dataTableRef"
             v-model:select-rows="selectRows"
-            :page-name="pageName"
-            :filters="searchFormInput"
+            :filters="dataTableFilters"
             :auto-init-query="!isLoadingForInit"
             @search="isLoading => (isSearchLoading = isLoading)"
         >
@@ -46,6 +46,9 @@
 import { ref, useSlots, computed, watch, nextTick, onMounted } from "vue";
 import extend from "@js/utils/extend";
 
+/* global defineOptions */
+defineOptions({ name: "search-page" });
+// SearchPage 只负责组合搜索表单、操作栏和数据表格，并转发三者事件。
 const props = defineProps({
     // 初始化时正在加载(用于dataTable组件初始化是否默认查询，适用场景：筛选项中需要先查询数据后来初始化筛选项值)
     isLoadingForInit: {
@@ -85,18 +88,20 @@ const props = defineProps({
 const emits = defineEmits(["searchValueChange", "searchFieldsChange", "selectRowsChange", "resetFields"]);
 
 const slots = useSlots();
+// 当前数据表格的筛选参数值（searchFormValue和props.dataTableProps.filters的并集）
+const dataTableFilters = ref({});
 
-// 当前搜索条件的表单值
-const searchFormInput = ref(extend(true, {}, props.dataTableProps && props.dataTableProps.filters));
+// 当前搜索条件的筛选参数值
+const searchFormValue = ref({});
 
 // datatable组件ref
-const dataTableRef = ref(null);
+const dataTableRef = ref();
 
 // searchForm组件ref
-const searchFormRef = ref(null);
+const searchFormRef = ref();
 
 // actionBar组件Ref
-const actionBarRef = ref(null);
+const actionBarRef = ref();
 
 // 当前搜索是否正在加载中
 const isSearchLoading = ref(false);
@@ -109,11 +114,14 @@ const distributeSlots = computed(() => {
     const typeSlotList = {
         searchForm: [],
         actionBar: [],
-        dataTable: []
+        dataTable: [],
+        actionBarDefault: ""
     };
     Object.keys(slots).forEach(key => {
         if (key.startsWith("searchForm_")) {
             typeSlotList.searchForm.push(key);
+        } else if (key === "actionBar_default") {
+            typeSlotList.actionBarDefault = "actionBar_default";
         } else if (key.startsWith("actionBar_")) {
             typeSlotList.actionBar.push(key);
         } else if (key.startsWith("dataTable_")) {
@@ -122,21 +130,6 @@ const distributeSlots = computed(() => {
     });
     return typeSlotList;
 });
-
-// data-table 组件属性
-const dataTableInnerProps = ref(null);
-
-// 初始化data-table 组件属性
-const initDataTableInnerProps = function () {
-    if (!props.dataTableProps) {
-        dataTableInnerProps.value = null;
-        return;
-    }
-    dataTableInnerProps.value = Object.assign(dataTableInnerProps.value || {}, props.dataTableProps);
-    if (dataTableInnerProps.value.autoInitQuery === undefined) {
-        dataTableInnerProps.value.autoInitQuery = !props.isLoadingForInit;
-    }
-};
 
 // 搜索表单的值变化事件
 const searchValueChangeHandle = function (field, formFields) {
@@ -148,21 +141,25 @@ const searchFieldsChangeHandle = function (formFields) {
     emits("searchFieldsChange", formFields);
 };
 
-// 搜索表单的字段重置
-const resetHandle = function (formFields) {
-    emits("resetFields", formFields);
-};
-
 // 查询方法
-const queryDataList = function (isInit = true) {
-    dataTableRef.value?.queryDataList(isInit);
+const queryDataList = async function (isInit = true, formValue) {
+    if (formValue) {
+        searchFormValue.value = formValue;
+    } else {
+        searchFormValue.value = searchFormRef.value?.getValue() || {};
+    }
+    if (props.dataTableProps?.filters) {
+        dataTableFilters.value = extend(true, {}, searchFormValue.value, props.dataTableProps.filters);
+    } else {
+        dataTableFilters.value = searchFormValue.value;
+    }
+    await nextTick();
+    return dataTableRef.value?.queryDataList(isInit);
 };
 
 // 搜索操作
-const searchHandle = async function (searchFormValue) {
-    searchFormInput.value = extend(true, {}, props.dataTableProps && props.dataTableProps.filters, searchFormValue);
-    await nextTick();
-    queryDataList();
+const searchHandle = function (formValue) {
+    queryDataList(true, formValue);
 };
 
 watch(
@@ -175,56 +172,59 @@ watch(
     }
 );
 
+// 只运行一次
 watch(
-    () => props.dataTableProps,
-    () => {
-        initDataTableInnerProps();
-    },
-    {
-        immediate: true,
-        deep: true
-    }
-);
-
-const unwatch = watch(
     () => props.isLoadingForInit,
     async value => {
-        unwatch();
         if (value) return;
-        await nextTick();
-        searchHandle(searchFormRef.value?.getValue() || {});
+        queryDataList();
+    },
+    {
+        once: true
     }
 );
 
 onMounted(() => {
     if (searchFormRef.value) {
-        searchHandle(searchFormRef.value.getValue());
+        searchFormValue.value = searchFormRef.value.getValue();
     }
-    emits("selectRowsChange", selectRows.value);
+    if (props.dataTableProps?.filters) {
+        dataTableFilters.value = extend(true, {}, searchFormValue.value, props.dataTableProps.filters);
+    } else {
+        dataTableFilters.value = searchFormValue.value;
+    }
+    if (selectRows.value && selectRows.value.length > 0) {
+        emits("selectRowsChange", selectRows.value);
+    }
 });
 
 defineExpose({
     // 分页查询
     query: queryDataList,
+
     // 获取当前搜索表单实时值
     getSearchingValue: function () {
         if (searchFormRef.value) {
             return extend(true, {}, props.dataTableProps && props.dataTableProps.filters, searchFormRef.value.getValue());
         }
-        return extend(true, {}, searchFormInput.value);
+        return extend(true, {}, props.dataTableProps && props.dataTableProps.filters);
     },
+
     // 获取当前已经搜索出来的结果值，与getSearchFormValue区别是当前已经用它查询出来结果的搜索表单值
     getSearchedValue: function () {
-        return extend(true, {}, searchFormInput.value);
+        return extend(true, {}, dataTableFilters.value);
     },
+
     // 修改当前form字段的属性
     changeFormFields: function (callback) {
         searchFormRef.value?.changeFormFields(callback);
     },
+
     // 修改当前生成的button按钮值
     changeButtons: function (callback) {
         actionBarRef.value?.changeButtons(callback);
     },
+
     /**
      * 更新数据列显示状态
      * @param columnKeys 显示列key值数组（不传值表示都展示）
@@ -234,10 +234,3 @@ defineExpose({
     }
 });
 </script>
-<style lang="scss" scoped>
-.search-page {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-}
-</style>

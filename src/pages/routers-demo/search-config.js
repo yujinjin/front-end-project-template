@@ -49,28 +49,24 @@ export default function ({ showDialogFormHandle, deleteHandle, batchUpdateHandle
             actionBarProps: {
                 buttons: [
                     {
-                        text: "新建",
+                        contents: "新建",
                         handleCode: HANDLE_CODES.CREATE,
-                        props: {
-                            type: "primary"
-                        },
+                        type: "primary",
                         click: showDialogFormHandle
                     },
                     {
-                        text: "批量修改",
+                        contents: "批量修改",
                         handleCode: HANDLE_CODES.BATCHUPDATE,
                         click: batchUpdateHandle,
-                        props: {
-                            disabled: true
-                        }
+                        disabled: true
                     },
                     {
-                        text: "导出EXCEL",
+                        contents: "导出EXCEL",
                         handleCode: HANDLE_CODES.DOWNLOAD,
                         click: downloadDataHandle
                     },
                     {
-                        text: "导入表格",
+                        contents: "导入表格",
                         handleCode: HANDLE_CODES.IMPORT,
                         click: importDataHandle
                     }
@@ -144,17 +140,17 @@ export default function ({ showDialogFormHandle, deleteHandle, batchUpdateHandle
                         width: 160,
                         buttons: [
                             {
-                                text: "编辑",
+                                contents: "编辑",
                                 handleCode: HANDLE_CODES.UPDATE,
                                 click: showDialogFormHandle
                             },
                             {
-                                text: "复制",
+                                contents: "复制",
                                 handleCode: HANDLE_CODES.COPY,
                                 click: showDialogFormHandle
                             },
                             {
-                                text: "删除",
+                                contents: "删除",
                                 handleCode: HANDLE_CODES.DELETE,
                                 click: deleteHandle
                             }

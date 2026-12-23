@@ -4,11 +4,13 @@
  * @描述: 组件模板页
 -->
 <template>
-    <div class="table-column-enum">{{ enumText }}</div>
+    <div class="cms-table-column-enum">{{ enumText }}</div>
 </template>
 <script setup>
 import { computed } from "vue";
 
+/* global defineOptions */
+defineOptions({ name: "table-column-enum" });
 const props = defineProps({
     value: {
         type: [String, Number, Boolean],
@@ -18,10 +20,9 @@ const props = defineProps({
     },
     data: {
         type: Array,
-        // default: function () {
-        //     return [];
-        // },
-        required: true
+        default: function () {
+            return [];
+        }
     },
     // 分隔符，value值用','隔开时
     separator: {
@@ -52,7 +53,7 @@ const enumText = computed(() => {
             if (!item) {
                 return "";
             }
-            const findItem = props.data.find(dateItem => dateItem[props.valueKey] === item);
+            const findItem = props.data.find(dateItem => dateItem[props.valueKey] === item || dateItem[props.valueKey] === parseInt(item, 10));
             if (findItem) {
                 return findItem[props.textKey];
             }
@@ -61,7 +62,3 @@ const enumText = computed(() => {
         .join(props.separator);
 });
 </script>
-<style lang="scss" scoped>
-.table-column-enum {
-}
-</style>

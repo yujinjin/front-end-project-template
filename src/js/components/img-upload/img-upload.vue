@@ -1,15 +1,15 @@
 <template>
-    <div class="img-upload">
-        <el-upload v-bind="uploadInnerProps" ref="updloadRef" v-model:file-list="fileList" :disabled="isDisabled">
+    <div class="cms-img-upload">
+        <el-upload v-bind="uploadInnerProps" ref="uploadRef" v-model:file-list="fileList" :disabled="isDisabled">
             <template #default>
                 <slot><el-button type="primary">点击上传</el-button></slot>
             </template>
-            <template v-if="maxSize > 0" #tip>
-                <div class="el-upload__tip">只能上传图片文件，且不超过{{ maxSize > 1024 ? numberFormat(maxSize / 1024, 1) + "M" : maxSize + "KB" }}</div>
+            <template #tip>
+                <div v-if="maxSize > 0" class="el-upload__tip">只能上传图片文件，且不超过{{ maxSize > 1024 ? numberFormat(maxSize / 1024, 1) + "M" : maxSize + "KB" }}</div>
             </template>
         </el-upload>
-        <el-dialog v-model="isShowCropperDialog" class="cropper-dialog custom-dialog" title="图片裁剪" :append-to-body="true" :close-on-click-modal="false" width="1000px">
-            <div class="cropper-panel">
+        <el-dialog v-model="isShowCropperDialog" class="cms-cropper-dialog" title="图片裁剪" :append-to-body="true" :close-on-click-modal="false" width="1000px">
+            <div class="cms-cropper-panel">
                 <div class="cropper-box">
                     <img ref="cropperImgRef" :src="cropperImg" />
                 </div>
@@ -20,10 +20,11 @@
             </div>
             <template #footer>
                 <div class="dialog-footer">
+                    <el-button @click="closeCroppDialog()">取消</el-button>
                     <el-button @click="resetCropper">复位</el-button>
                     <el-button @click="rotateCropper">旋转</el-button>
                     <el-button @click="changeDirectionCropper">换向</el-button>
-                    <el-button type="primary" @click="saveCropper">确 定</el-button>
+                    <el-button type="primary" @click="saveCropper">确定</el-button>
                 </div>
             </template>
         </el-dialog>
@@ -31,20 +32,15 @@
 </template>
 <script setup>
 import { ref, watch, nextTick, inject, computed } from "vue";
-import { ElMessage, ElMessageBox, formItemContextKey, formContextKey } from "element-plus";
+import { ElMessage, ElMessageBox, formItemContextKey, formContextKey, genFileId } from "element-plus";
 import { numberFormat } from "@js/utils/format";
 import Cropper from "cropperjs";
 import "cropperjs/dist/cropper.css";
 import commonAPI from "@api/common";
 
+/* global defineOptions */
+defineOptions({ name: "img-upload" });
 const props = defineProps({
-    // 上传的组件的值
-    modelValue: {
-        type: [String, Array],
-        default() {
-            return null;
-        }
-    },
     // 上传属性配置选项，具体见（element-plus upload文档）
     uploadProps: {
         type: Object,
@@ -62,6 +58,11 @@ const props = defineProps({
         type: Number,
         default: 2048
     },
+    // 图片上传函数，默认使用项目公共上传接口
+    uploadRequest: {
+        type: Function,
+        default: file => commonAPI.uploadImage({ file })
+    },
     // 分隔符，modelValue可能是多个图片的路径用"|"隔开的字符串
     separator: {
         type: String,
@@ -69,7 +70,9 @@ const props = defineProps({
     }
 });
 
-const emits = defineEmits(["update:modelValue"]);
+// 上传的组件的值
+/* global defineModel */
+const modelValue = defineModel({ type: [String, Array] });
 
 // 当前elForm实例
 const elForm = inject(formContextKey, {});
@@ -86,7 +89,7 @@ const fileList = ref([]);
 // 是否显示裁剪弹窗
 const isShowCropperDialog = ref(false);
 
-const updloadRef = ref(null);
+const uploadRef = ref(null);
 
 // 剪切图片ref
 const cropperImgRef = ref(null);
@@ -112,12 +115,12 @@ const isDisabled = computed(() => props.uploadProps?.disabled === true || (elFor
 const generateFileList = function () {
     if (!props.modelValue) {
         fileList.value = [];
-    } else if (Array.isArray(props.modelValue)) {
-        fileList.value = JSON.parse(JSON.stringify(props.modelValue));
+    } else if (Array.isArray(modelValue.value)) {
+        fileList.value = modelValue.value.map(item => ({ name: item.substring(item.lastIndexOf("/") + 1), url: item }));
     } else if (uploadInnerProps.value.limit === 1) {
-        fileList.value = [{ name: props.modelValue.substring(props.modelValue.lastIndexOf("/")), url: props.modelValue }];
+        fileList.value = [{ name: modelValue.value.substring(modelValue.value.lastIndexOf("/") + 1), url: modelValue.value }];
     } else {
-        fileList.value = props.modelValue.split(props.separator).map(url => ({ name: url.substring(url.lastIndexOf("/")), url }));
+        fileList.value = modelValue.value.split(props.separator).map(url => ({ name: url.substring(url.lastIndexOf("/") + 1), url }));
     }
 };
 
@@ -152,6 +155,16 @@ const showCroppDialogHandle = async function () {
     }
 };
 
+// 开始剪切操作
+const startCroppHandle = async function (raw) {
+    const imgFileReader = new FileReader();
+    imgFileReader.onload = e => {
+        cropperImg.value = e.target.result;
+        showCroppDialogHandle();
+    };
+    imgFileReader.readAsDataURL(raw);
+};
+
 // 关闭裁剪弹窗
 const closeCroppDialog = function () {
     if (cropperInstance) {
@@ -162,22 +175,26 @@ const closeCroppDialog = function () {
 
 // 图片上传API
 const imageUploadApi = async function (file) {
-    const img = await commonAPI.uploadImage({ file });
+    const img = await props.uploadRequest(file);
     if (uploadInnerProps.value.limit === 1) {
         fileList.value = [{ name: img.substring(img.lastIndexOf("/")), url: img }];
+    } else if (file.uid && fileList.value.some(item => item.uid === file.uid)) {
+        const findFile = fileList.value.find(item => item.uid === file.uid);
+        findFile.name = img.substring(img.lastIndexOf("/") + 1);
+        findFile.url = img;
     } else {
-        fileList.value.splice(0, 0, { name: img.substring(img.lastIndexOf("/")), url: img });
+        fileList.value.splice(0, 0, { name: img.substring(img.lastIndexOf("/") + 1), url: img });
     }
 };
 
 // 文件列表变化
 const fileListChange = function () {
-    if (Array.isArray(props.modelValue)) {
-        newModelValue = JSON.stringify(fileList.value);
-        emits("update:modelValue", JSON.parse(newModelValue));
+    if (Array.isArray(modelValue.value)) {
+        newModelValue = JSON.stringify(fileList.value.map(item => item.url));
+        modelValue.value = JSON.parse(newModelValue);
     } else {
         newModelValue = fileList.value.map(item => item.url).join(props.separator);
-        emits("update:modelValue", newModelValue);
+        modelValue.value = newModelValue;
     }
     elFormItem?.validate("change");
 };
@@ -217,6 +234,7 @@ const saveCropper = function () {
 // 默认上传属性
 const defaultUploadProps = {
     action: "", // 图片上传地址
+    autoUpload: true, // 默认自动上传
     // 覆盖默认的 Xhr 行为，允许自行实现上传文件的请求
     httpRequest: function (options) {
         return imageUploadApi(options.file).then(() => {
@@ -226,19 +244,12 @@ const defaultUploadProps = {
     },
     // 图片上传变化
     onChange: function (file, files) {
-        // 由于element plus upload组件上传之后会自动添加一个预览文件。
-        // 这里是自定义实现的文件上传请求，所以必须是上传完文件之后才展示处理， 这里删除掉
-        files.pop();
-        if (!props.cropperProps) {
-            // 当前图片无需剪切
-            return;
+        if (props.cropperProps) {
+            // 由于element plus upload组件上传之后会自动添加一个预览文件。
+            // 这里是自定义实现的文件上传请求，所以必须是上传完文件之后才展示处理， 这里删除掉
+            files.pop();
+            startCroppHandle(file.raw);
         }
-        const imgFileReader = new FileReader();
-        imgFileReader.onload = e => {
-            cropperImg.value = e.target.result;
-            showCroppDialogHandle();
-        };
-        imgFileReader.readAsDataURL(file.raw);
     },
     // 图片上传前操作
     beforeUpload: async function (file) {
@@ -246,13 +257,23 @@ const defaultUploadProps = {
             ElMessage.error("文件大小超出限制！");
             return false;
         }
+        return true;
     },
-    onExceed() {
-        if (uploadInnerProps.value.limit && uploadInnerProps.value.limit > 1) {
+    // 文件超出个数限制时的钩子
+    onExceed(files) {
+        if (uploadInnerProps.value.limit > 1) {
             ElMessageBox.alert("您最多只能上传" + uploadInnerProps.value.limit + "个图片!", "上传图片", {
                 confirmButtonText: "确定",
                 type: "warning"
             });
+        } else {
+            uploadRef.value.clearFiles();
+            const file = files[0];
+            file.uid = genFileId();
+            uploadRef.value.handleStart(file);
+            if (uploadInnerProps.value.autoUpload !== false) {
+                uploadRef.value.submit();
+            }
         }
     },
     listType: "picture",
@@ -268,14 +289,15 @@ watch(
     () => [props.uploadProps, props.cropperProps],
     () => {
         uploadInnerProps.value = Object.assign({}, defaultUploadProps, props.uploadProps, {
-            autoUpload: !props.cropperProps
+            autoUpload: props.cropperProps || props.uploadProps?.autoUpload === false ? false : true,
+            multiple: props.cropperProps || props.uploadProps?.multiple !== true ? false : true
         });
     },
     { immediate: true, deep: true }
 );
 
 watch(
-    () => props.modelValue,
+    () => modelValue.value,
     value => {
         if ((!value && !newModelValue) || value === newModelValue || JSON.stringify(value) === newModelValue) {
             return;
@@ -288,43 +310,3 @@ watch(
     }
 );
 </script>
-<style lang="scss" scoped>
-.img-upload {
-    :deep(.el-upload-list.is-disabled) {
-        .el-upload-list__item:hover {
-            display: flex;
-        }
-    }
-}
-
-// 因为是dialog是放在body上的，所以不能在img-upload下写样式
-// 由于该插件不能动态计算宽高，所以只能在样式里指定宽高才会展示
-.cropper-panel {
-    display: flex;
-    width: 100%;
-    height: 500px;
-
-    .cropper-box {
-        width: 780px;
-        height: 500px;
-        border: solid 1px #ddd;
-    }
-
-    .preview-box {
-        display: inline-block;
-        width: 180px;
-        padding-left: 20px;
-
-        .tips-text {
-            line-height: 40px;
-            color: #000;
-        }
-
-        .preview-img-box {
-            width: 160px;
-            height: 160px;
-            overflow: hidden;
-        }
-    }
-}
-</style>

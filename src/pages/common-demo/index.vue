@@ -78,16 +78,24 @@ const queryConfigData = async function () {
 const searchValueChangeHandle = function (field, formFields) {
     if (field.name === "productValue") {
         searchPoductIndex = productList.findIndex(item => item.value === field.value);
+        const product = elementList[searchPoductIndex];
+        if (!product) {
+            return;
+        }
         formFields[1].value = "";
-        formFields[1].data = [{ name: "全部", code: "" }, ...elementList[searchPoductIndex].serviceModules];
+        formFields[1].data = [{ name: "全部", code: "" }, ...(product.serviceModules || [])];
         formFields[3].value = "";
-        formFields[3].data = [{ name: "全部", code: "" }, ...elementList[searchPoductIndex].eleSourceTypeBos];
+        formFields[3].data = [{ name: "全部", code: "" }, ...(product.eleSourceTypeBos || [])];
     } else if (field.name === "serviceModuleValue") {
+        const product = elementList[searchPoductIndex];
+        if (!product) {
+            return;
+        }
         formFields[3].value = null;
         if (field.value) {
-            formFields[3].data = [{ name: "全部", typeCode: "" }, ...elementList[searchPoductIndex].eleSourceTypeBos.filter(item => item.serviceModule === field.value)];
+            formFields[3].data = [{ name: "全部", typeCode: "" }, ...(product.eleSourceTypeBos || []).filter(item => item.serviceModule === field.value)];
         } else {
-            formFields[3].data = [{ name: "全部", typeCode: "" }, ...elementList[searchPoductIndex].eleSourceTypeBos];
+            formFields[3].data = [{ name: "全部", typeCode: "" }, ...(product.eleSourceTypeBos || [])];
         }
     }
 };
@@ -96,9 +104,12 @@ const searchValueChangeHandle = function (field, formFields) {
 const selectRowsChangeHandle = function (selectRows) {
     const isDisabled = selectRows.length === 0;
     searchPageRef.value.changeButtons(buttons => {
-        buttons[1].props.disabled = isDisabled;
-        buttons[2].props.disabled = isDisabled;
-        buttons[3].props.disabled = isDisabled;
+        [HANDLE_CODES.BATCHSUBMIT, HANDLE_CODES.BATCHRESET, HANDLE_CODES.BATCHAUTH].forEach(handleCode => {
+            const button = buttons.find(item => item.handleCode === handleCode);
+            if (button) {
+                button.disabled = isDisabled;
+            }
+        });
     });
 };
 

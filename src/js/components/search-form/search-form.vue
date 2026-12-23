@@ -83,7 +83,7 @@ const generateFormFields = function () {
     }
     props.fields.forEach(field => {
         if (!field.name) {
-            console.error("字段没有属性name值", field);
+            logs.error("字段没有属性name值", field);
             return;
         }
         const newField = extend(true, { isShow: true, type: "primary", value: null }, field);
@@ -190,7 +190,7 @@ const extendButtonClickHandle = async function (button) {
     try {
         await button.click(button);
     } catch (error) {
-        console.error(error);
+        logs.error(error);
     }
     button.loading = false;
 };
@@ -234,7 +234,7 @@ defineExpose({
         if (callback && typeof callback === "function") {
             callback(formFields.value);
         } else {
-            console.error("callback 必须是一个函数");
+            logs.error("callback 必须是一个函数");
         }
     },
     // 获取当前搜索表单的数据对象

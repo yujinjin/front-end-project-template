@@ -98,7 +98,7 @@ const clickHandle = async button => {
         }
     } catch (error) {
         canClose = false;
-        console.error(error);
+        logs.error(error);
     }
     button.loading = false;
     if (canClose !== false) {
@@ -166,7 +166,7 @@ defineExpose({
         if (callback && typeof callback === "function") {
             callback(actionButtons.value);
         } else {
-            console.error("callback 必须是一个函数");
+            logs.error("callback 必须是一个函数");
         }
     },
     // 获取form Ref

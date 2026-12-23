@@ -67,7 +67,7 @@ const clickHandle = async button => {
             await button.click(props.row, button);
         }
     } catch (error) {
-        console.error(error);
+        logs.error(error);
     }
     button.loading = false;
 };

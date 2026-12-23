@@ -70,7 +70,7 @@ const initInputFormValue = function () {
     inputFormValue.value = extend(true, {}, props.value);
     formFields.value.forEach(field => {
         if (!field.name) {
-            console.error("字段没有属性name值", field);
+            logs.error("字段没有属性name值", field);
             return;
         }
         // 设置field 的value值
@@ -95,7 +95,7 @@ const generateFormFields = function () {
     }
     props.fields.forEach(field => {
         if (!field.name) {
-            console.error("字段没有属性name值", field);
+            logs.error("字段没有属性name值", field);
             return;
         }
         const newField = extend(true, { isShow: true, type: "input" }, field);
@@ -212,7 +212,7 @@ defineExpose({
         if (callback && typeof callback === "function") {
             callback(formFields.value);
         } else {
-            console.error("callback 必须是一个函数");
+            logs.error("callback 必须是一个函数");
         }
     },
     // 获取form Ref

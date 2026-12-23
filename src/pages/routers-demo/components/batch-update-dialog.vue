@@ -4,7 +4,7 @@
  * @描述: 批量修改弹窗
 -->
 <template>
-    <dialog-form v-bind="formConfigData" @close="emits('close')" />
+    <dialog-form v-bind="formConfigData" @update:is-show="emits('close')" />
 </template>
 <script setup>
 import { ref } from "vue";
@@ -41,10 +41,10 @@ const formConfigData = ref({
     },
     buttons: [
         {
-            text: "取消"
+            contents: "取消"
         },
         {
-            text: "保存",
+            contents: "保存",
             click: saveHandle,
             props: {
                 type: "primary"

@@ -13,6 +13,8 @@ import directives from "@js/services/directives";
 import buttonPermissions from "@js/services/button-permissions";
 import "@style/index.scss";
 import "@style/icomoon.css";
+import "cropperjs/dist/cropper.css";
+import "@style/components/index.scss";
 
 /** App Main类 */
 class AppMain {
@@ -89,8 +91,8 @@ class AppMain {
         });
         // 注册全局插件
         plugins(vueAppInstance);
-        // 注册全局组件
-        components(vueAppInstance);
+        // 通过 Vue 插件统一注册自定义全局组件
+        vueAppInstance.use(components);
         return vueAppInstance;
     }
 

@@ -4,12 +4,14 @@
  * @描述: 日期格式化数据列
 -->
 <template>
-    <div class="table-column-date">{{ dateText }}</div>
+    <div class="cms-table-column-date">{{ dateText }}</div>
 </template>
 <script setup>
 import { computed } from "vue";
 import { dateFormat } from "@js/utils/format";
 
+/* global defineOptions */
+defineOptions({ name: "table-column-date" });
 const props = defineProps({
     // 日期值
     value: {
@@ -40,7 +42,3 @@ const dateText = computed(() => {
     return props.value ? dateFormat(props.value, props.formate) : "-";
 });
 </script>
-<style lang="scss" scoped>
-.table-column-date {
-}
-</style>

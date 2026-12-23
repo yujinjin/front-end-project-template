@@ -8,8 +8,8 @@
         <template #searchForm_showPlanCodeName="scope">
             <el-input v-model="scope.field.value" placeholder="请输入计划名称" />
         </template>
-        <template #dataTable_showPlanCodeName="scope">
-            <span class="plan-name-text">{{ scope.row.showPlanCodeName || "-" }}</span>
+        <template #dataTable_showPlanCode="scope">
+            <el-link type="primary">{{ scope.row.showPlanCode || "-" }}</el-link>
         </template>
         <customer-column-dialog
             :is-show="isShowCustomerColumnDialog"
@@ -78,16 +78,24 @@ const queryConfigData = async function () {
 const searchValueChangeHandle = function (field, formFields) {
     if (field.name === "productValue") {
         searchPoductIndex = productList.findIndex(item => item.value === field.value);
+        const product = elementList[searchPoductIndex];
+        if (!product) {
+            return;
+        }
         formFields[1].value = "";
-        formFields[1].data = [{ name: "全部", code: "" }, ...elementList[searchPoductIndex].serviceModules];
+        formFields[1].data = [{ name: "全部", code: "" }, ...(product.serviceModules || [])];
         formFields[3].value = "";
-        formFields[3].data = [{ name: "全部", code: "" }, ...elementList[searchPoductIndex].eleSourceTypeBos];
+        formFields[3].data = [{ name: "全部", code: "" }, ...(product.eleSourceTypeBos || [])];
     } else if (field.name === "serviceModuleValue") {
+        const product = elementList[searchPoductIndex];
+        if (!product) {
+            return;
+        }
         formFields[3].value = null;
         if (field.value) {
-            formFields[3].data = [{ name: "全部", typeCode: "" }, ...elementList[searchPoductIndex].eleSourceTypeBos.filter(item => item.serviceModule === field.value)];
+            formFields[3].data = [{ name: "全部", typeCode: "" }, ...(product.eleSourceTypeBos || []).filter(item => item.serviceModule === field.value)];
         } else {
-            formFields[3].data = [{ name: "全部", typeCode: "" }, ...elementList[searchPoductIndex].eleSourceTypeBos];
+            formFields[3].data = [{ name: "全部", typeCode: "" }, ...(product.eleSourceTypeBos || [])];
         }
     }
 };
@@ -96,9 +104,12 @@ const searchValueChangeHandle = function (field, formFields) {
 const selectRowsChangeHandle = function (selectRows) {
     const isDisabled = selectRows.length === 0;
     searchPageRef.value.changeButtons(buttons => {
-        buttons[1].props.disabled = isDisabled;
-        buttons[2].props.disabled = isDisabled;
-        buttons[3].props.disabled = isDisabled;
+        [HANDLE_CODES.BATCHSUBMIT, HANDLE_CODES.BATCHRESET, HANDLE_CODES.BATCHAUTH].forEach(handleCode => {
+            const button = buttons.find(item => item.handleCode === handleCode);
+            if (button) {
+                button.disabled = isDisabled;
+            }
+        });
     });
 };
 
@@ -229,10 +240,3 @@ const init = async function () {
 
 init();
 </script>
-
-<style lang="scss" scoped>
-.plan-name-text {
-    text-decoration: underline;
-    cursor: pointer;
-}
-</style>

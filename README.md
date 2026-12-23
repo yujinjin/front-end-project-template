@@ -3,6 +3,25 @@
 说明：qifu公司定制化、无菜单、多页，基于vite + vue3 + pinia + element-plus + vue-router + sass
 风格：绿色、紧凑型
 
+## 本地调试
+
+安装依赖并启动 mock 开发服务：
+
+```bash
+npm install
+npm run mdev
+```
+
+服务默认运行在 `http://localhost:8090`，页面访问地址如下：
+
+- [common-demo](http://localhost:8090/dist/common-demo.html)
+- [icon-list](http://localhost:8090/dist/icon-list.html)
+- [routers-demo](http://localhost:8090/dist/routers-demo.html#/)
+- [multiple-pages/page-a](http://localhost:8090/dist/multiple-pages/page-a.html)
+- [multiple-pages/page-b](http://localhost:8090/dist/multiple-pages/page-b.html)
+
+页面地址包含 `/dist/`，这是 Vite 开发配置生成多页面 HTML 的目录。
+
 ## 使用vite构建工具需要注意的几个点：
 
 -   1. 引入vue文件时，需要在文件路径后添加.vue后缀。

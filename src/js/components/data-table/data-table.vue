@@ -4,7 +4,7 @@
  * @描述: 组件模板页
 -->
 <template>
-    <div ref="dataTablePanelRef" class="data-table-panel">
+    <div ref="dataTablePanelRef" class="cms-data-table-panel">
         <el-table v-loading="isLoadingForSearch" :data="dataList" v-bind="tableProps" element-loading-text="拼命加载中..." v-on="events" @selection-change="selectionChangeHandle">
             <template v-for="(columnItem, index) in columnList">
                 <el-table-column v-if="columnItem.isShow" :key="(columnItem.prop || '') + '_' + index" v-bind="columnItem">
@@ -14,13 +14,13 @@
                     <template #default="scope">
                         <slot v-if="columnItem.slot" :name="columnItem.slot" v-bind="scope"></slot>
                         <!-- 日期 -->
-                        <table-column-date v-else-if="columnItem.type === 'date'" :value="getCellValue(scope.row, columnItem)" :formate="columnItem.formate" />
+                        <table-column-date v-else-if="columnItem.type === 'date'" :value="getCellValue(scope.row, columnItem, scope.$index)" :formate="columnItem.formate" />
                         <!-- 数字 -->
-                        <table-column-number v-else-if="columnItem.type === 'number'" :value="getCellValue(scope.row, columnItem)" :digit="columnItem.digit || 0" />
+                        <table-column-number v-else-if="columnItem.type === 'number'" :value="getCellValue(scope.row, columnItem, scope.$index)" :digit="columnItem.digit || 0" />
                         <!-- 图片 -->
-                        <table-column-image v-else-if="columnItem.type === 'image'" v-bind="columnItem" :value="getCellValue(scope.row, columnItem)" />
+                        <table-column-image v-else-if="columnItem.type === 'image'" v-bind="columnItem" :value="getCellValue(scope.row, columnItem, scope.$index)" />
                         <!-- 枚举 -->
-                        <table-column-enum v-else-if="columnItem.type === 'enum'" v-bind="columnItem" :value="getCellValue(scope.row, columnItem)" />
+                        <table-column-enum v-else-if="columnItem.type === 'enum'" v-bind="columnItem" :value="getCellValue(scope.row, columnItem, scope.$index)" />
                         <!-- 操作按钮 -->
                         <table-column-action v-else-if="columnItem.type === 'action'" v-bind="columnItem" :row="scope.row" />
                     </template>
@@ -36,21 +36,17 @@
 import { onMounted, onUnmounted, ref, watch, nextTick } from "vue";
 import { PAGE_ITEMS } from "@js/services/constants";
 import { dataStore } from "@js/stores/";
+import logs from "@js/services/logs";
 import extend from "@js/utils/extend";
 import { debounce } from "@js/utils/others";
-import logs from "@js/services/logs";
-import tableColumnDate from "./table/table-column-date.vue";
-import tableColumnNumber from "./table/table-column-number.vue";
-import tableColumnImage from "./table/table-column-image.vue";
-import tableColumnEnum from "./table/table-column-enum.vue";
-import tableColumnAction from "./table/table-column-action.vue";
+import tableColumnDate from "./table-column-date.vue";
+import tableColumnNumber from "./table-column-number.vue";
+import tableColumnImage from "./table-column-image.vue";
+import tableColumnEnum from "./table-column-enum.vue";
+import tableColumnAction from "./table-column-action.vue";
 
-// import { Router, useRouter } from "vue-router";
-// import { useStore } from "vuex";
-// 全局路由对象
-// const router: Router = useRouter();
-// vuex
-// const store = useStore();
+/* global defineOptions */
+defineOptions({ name: "data-table" });
 
 const props = defineProps({
     // 当前列表查询函数, 可返回Promise
@@ -130,10 +126,6 @@ const props = defineProps({
             return {};
         }
     },
-    // // dom 重新调整尺寸大小的事件ID
-    // resizeId: {
-    //     type: Number
-    // },
     // 页面名称，用于获取有权限的按钮数据
     pageName: {
         type: String,
@@ -184,9 +176,9 @@ const initPaginationData = function () {
         {
             pageSize: PAGE_ITEMS,
             layout: "total, sizes, prev, pager, next, jumper",
-            pageSizes: [10, 20, 30, 50, 100],
+            pageSizes: [10, 20, 30, 50, 100]
             // background: true,
-            small: true
+            // size: "small"
         },
         props.pagination,
         { total, currentPage }
@@ -204,7 +196,6 @@ const initTableMaxHeight = async function () {
     if (tableProps.value.maxHeight < 100) {
         tableProps.value.maxHeight = 100;
     }
-    // console.info("=========initTableMaxHeight", dataTablePanelRef.value.clientHeight, paginationRef.value.offsetHeight);
 };
 
 // 初始化table属性
@@ -214,8 +205,12 @@ const initTableProps = function () {
             stripe: true, // 隔行变色
             border: false, // 是否带有纵向边框
             rowKey: "id",
-            size: "small",
+            // size: "small",
             scrollbarAlwaysOn: true,
+            tooltipEffect: "light",
+            tooltipOptions: {
+                popperClass: "cms-ellipsis-table-tooltip-popover"
+            },
             style: {
                 width: "100%"
             },
@@ -233,9 +228,9 @@ const initColumns = function () {
     props.columns.forEach(columnItem => {
         const newColumnItem = extend(true, { isShow: true }, columnItem);
         if (newColumnItem.type === "action" && newColumnItem.buttons && newColumnItem.buttons.length > 0) {
-            if (props.pageName) {
+            if (props.pageName && store.buttonPermissions?.[props.pageName]) {
                 newColumnItem.buttons = newColumnItem.buttons.filter(button => {
-                    return !button.handleCode || (store.buttonPermissions[props.pageName] && store.buttonPermissions[props.pageName].includes(button.handleCode));
+                    return !button.handleCode || store.buttonPermissions[props.pageName].includes(button.handleCode);
                 });
             }
             if (newColumnItem.fixed === undefined) {
@@ -252,7 +247,7 @@ const initColumns = function () {
                 return index + 1;
             };
         } else if (!newColumnItem.type && !newColumnItem.formatter) {
-            newColumnItem.formatter = function (row, column, cellValue) {
+            newColumnItem.formatter = function (row, column, cellValue, index) {
                 return cellValue === null || cellValue === undefined ? "-" : cellValue;
             };
         }
@@ -279,9 +274,11 @@ const queryDataList = async function (isInit = true) {
         if (props.queryResponseProcess) {
             queryResult = props.queryResponseProcess(queryResult);
         }
-        dataList.value = queryResult.rows || [];
         if (props.isShowPagination) {
+            dataList.value = queryResult.rows || [];
             paginationData.value.total = queryResult.totalCount || 0;
+        } else {
+            dataList.value = queryResult || [];
         }
     } catch (error) {
         logs.error(error);
@@ -291,12 +288,10 @@ const queryDataList = async function (isInit = true) {
 };
 
 // 获取当前数据列的值
-const getCellValue = function (row, columnItem) {
-    // if (Object.prototype.toString.call(columnItem.prop) === "[object Array]") {
-    //     return columnItem.prop.map(key => row[key]);
-    // } else {
-    //     return row[columnItem.prop];
-    // }
+const getCellValue = function (row, columnItem, index) {
+    if (columnItem.formatter) {
+        return columnItem.formatter(row, columnItem, columnItem.prop ? row[columnItem.prop] : null, index);
+    }
     if (!columnItem.prop) {
         return null;
     }
@@ -381,74 +376,3 @@ defineExpose({
     }
 });
 </script>
-<style lang="scss" scoped>
-.data-table-panel {
-    padding: 12px 16px 0px;
-    flex: 1;
-    overflow-y: auto;
-
-    :deep(.el-table) {
-        // --el-border-color-lighter: #ebeef5;
-
-        .el-table__header {
-            thead tr {
-                background-color: #f7f7fa;
-                box-shadow: 0px 1px 0px 0px #f5f5f5;
-                border-radius: 4px 4px 0px 0px;
-
-                th {
-                    background-color: #f5f5f5;
-
-                    &.el-table__cell {
-                        padding: 10px 0px;
-                    }
-
-                    &:first-child {
-                        border-top-left-radius: 4px;
-                    }
-
-                    &:last-child {
-                        border-top-right-radius: 4px;
-                    }
-                    .cell {
-                        font-weight: 500;
-                        color: #262626;
-                        line-height: 20px;
-                    }
-                }
-            }
-        }
-
-        .el-table__body {
-            tbody tr {
-                td {
-                    &.el-table__cell {
-                        padding: 10px 0;
-                    }
-                    .cell {
-                        font-weight: 400;
-                        color: #595959;
-                    }
-                }
-            }
-        }
-
-        .el-table-column--selection .cell {
-            .el-checkbox__inner {
-                width: 16px;
-                height: 16px;
-            }
-            // .el-checkbox__inner::after {
-            //     height: 8px;
-            //     left: 5px;
-            // }
-        }
-    }
-
-    .pagination-wrapper {
-        display: flex;
-        justify-content: flex-end;
-        padding-top: 10px;
-    }
-}
-</style>

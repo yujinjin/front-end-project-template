@@ -4,7 +4,7 @@
  * @描述: 表单信息弹窗
 -->
 <template>
-    <dialog-form v-bind="formConfigData" @close="emits('close')" />
+    <dialog-form v-bind="formConfigData" @update:is-show="emits('close')" />
 </template>
 <script setup>
 import { ElMessage } from "element-plus";

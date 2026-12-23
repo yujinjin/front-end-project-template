@@ -141,53 +141,48 @@ export default function (actionHandle) {
             actionBarProps: {
                 buttons: [
                     {
-                        text: "新建计划",
+                        contents: "新建计划",
                         handleCode: HANDLE_CODES.CREATE,
-                        props: {
-                            type: "primary",
-                            style: {
-                                float: "left"
-                            }
+                        type: "primary",
+                        style: {
+                            float: "left"
                         },
                         click: actionHandle
                     },
                     {
-                        text: "批量提交",
+                        contents: "批量提交",
                         handleCode: HANDLE_CODES.BATCHSUBMIT,
                         click: actionHandle,
-                        props: {
-                            style: {
-                                float: "left"
-                            }
-                        }
+                        style: {
+                            float: "left"
+                        },
+                        disabled: true
                     },
                     {
-                        text: "批量撤回",
+                        contents: "批量撤回",
                         handleCode: HANDLE_CODES.BATCHRESET,
                         click: actionHandle,
-                        props: {
-                            style: {
-                                float: "left"
-                            }
-                        }
+                        style: {
+                            float: "left"
+                        },
+                        disabled: true
                     },
                     {
-                        text: "批量授权",
+                        contents: "批量授权",
                         handleCode: HANDLE_CODES.BATCHAUTH,
                         click: actionHandle,
-                        props: {
-                            style: {
-                                float: "left"
-                            }
-                        }
+                        style: {
+                            float: "left"
+                        },
+                        disabled: true
                     },
                     {
-                        text: "自定义列",
+                        contents: "自定义列",
                         handleCode: HANDLE_CODES.CUSTOM,
                         click: actionHandle
                     },
                     {
-                        text: "导出表格",
+                        contents: "导出表格",
                         handleCode: HANDLE_CODES.DOWNLOAD,
                         click: actionHandle
                     }
@@ -207,12 +202,12 @@ export default function (actionHandle) {
                     {
                         label: "计划名称",
                         prop: "showPlanCodeName",
-                        slot: "dataTable_showPlanCodeName",
                         minWidth: 130
                     },
                     {
                         label: "计划编码",
                         prop: "showPlanCode",
+                        slot: "dataTable_showPlanCode",
                         minWidth: 180
                     },
                     {
@@ -304,7 +299,7 @@ export default function (actionHandle) {
                         width: 180,
                         buttons: [
                             {
-                                text: "复制",
+                                contents: "复制",
                                 handleCode: HANDLE_CODES.COPY,
                                 click: actionHandle,
                                 display: row => {
@@ -313,7 +308,7 @@ export default function (actionHandle) {
                                 }
                             },
                             {
-                                text: "监控",
+                                contents: "监控",
                                 handleCode: HANDLE_CODES.MONITOR,
                                 click: actionHandle,
                                 display: row => {
@@ -322,7 +317,7 @@ export default function (actionHandle) {
                                 }
                             },
                             {
-                                text: "审核详情",
+                                contents: "审核详情",
                                 handleCode: HANDLE_CODES.SEARCHEXAMINE,
                                 click: actionHandle,
                                 display: row => {
@@ -331,7 +326,7 @@ export default function (actionHandle) {
                                 }
                             },
                             {
-                                text: "提交",
+                                contents: "提交",
                                 handleCode: HANDLE_CODES.SUBMIT,
                                 click: actionHandle,
                                 display: row => {
@@ -340,7 +335,7 @@ export default function (actionHandle) {
                                 }
                             },
                             {
-                                text: "编辑",
+                                contents: "编辑",
                                 handleCode: HANDLE_CODES.UPDATE,
                                 click: actionHandle,
                                 display: row => {
@@ -349,7 +344,7 @@ export default function (actionHandle) {
                                 }
                             },
                             {
-                                text: "撤回",
+                                contents: "撤回",
                                 handleCode: HANDLE_CODES.RESET,
                                 click: actionHandle,
                                 display: row => {
@@ -358,7 +353,7 @@ export default function (actionHandle) {
                                 }
                             },
                             {
-                                text: "暂停",
+                                contents: "暂停",
                                 handleCode: HANDLE_CODES.OFFSHELF,
                                 click: actionHandle,
                                 display: row => {
@@ -367,7 +362,7 @@ export default function (actionHandle) {
                                 }
                             },
                             {
-                                text: "启动",
+                                contents: "启动",
                                 handleCode: HANDLE_CODES.ONSHELF,
                                 click: actionHandle,
                                 display: row => {
@@ -376,7 +371,7 @@ export default function (actionHandle) {
                                 }
                             },
                             {
-                                text: "变更素材",
+                                contents: "变更素材",
                                 handleCode: HANDLE_CODES.SUPPLEMENT,
                                 click: actionHandle,
                                 display: row => {
@@ -385,7 +380,7 @@ export default function (actionHandle) {
                                 }
                             },
                             {
-                                text: "删除",
+                                contents: "删除",
                                 handleCode: HANDLE_CODES.DELETE,
                                 click: actionHandle,
                                 display: row => {

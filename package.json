@@ -22,7 +22,8 @@
         "@element-plus/icons-vue": "^2.3.2",
         "mockjs": "^1.1.0",
         "cropperjs": "^1.5.13",
-        "quill": "^2.0.3"
+        "quill": "^2.0.3",
+        "svga": "^2.1.1"
     },
     "devDependencies": {
         "vite": "^7.1.2",

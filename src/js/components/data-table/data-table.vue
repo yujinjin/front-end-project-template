@@ -195,7 +195,6 @@ const initTableMaxHeight = async function () {
     if (tableProps.value.maxHeight < 100) {
         tableProps.value.maxHeight = 100;
     }
-    // console.info("=========initTableMaxHeight", dataTablePanelRef.value.clientHeight, paginationRef.value.offsetHeight);
 };
 
 // 初始化table属性
